@@ -1,15 +1,24 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 
 import {
   cancelProgressAction,
-  closeProgressInlineAction,
   closeProgressAction,
+  closeProgressInlineAction,
   type ManagerProgressMutationRow,
-  updateManagerProgressInlineAction,
   updateManagerProgressAction,
+  updateManagerProgressInlineAction,
 } from "@/app/dashboard/actions";
 import {
   COMPLETED_PROGRESS_UPSERT_EVENT,
@@ -95,8 +104,18 @@ function toneClass(tone: "default" | "success" | "warning" | "pending") {
   return "border-line bg-white text-foreground";
 }
 
-function StatusChip({ label, tone }: { label: string; tone: "default" | "success" | "warning" | "pending" }) {
-  return <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${toneClass(tone)}`}>{label}</span>;
+function StatusChip({
+  label,
+  tone,
+}: {
+  label: string;
+  tone: "default" | "success" | "warning" | "pending";
+}) {
+  return (
+    <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${toneClass(tone)}`}>
+      {label}
+    </span>
+  );
 }
 
 function EmptyState({ title, description }: { title: string; description: string }) {
@@ -174,7 +193,13 @@ function LockedDateField({
   return (
     <label className="space-y-2">
       <span className="text-sm font-semibold text-foreground">{label}</span>
-      <input className="h-11 w-full cursor-not-allowed rounded-2xl border border-line bg-surface px-4 text-sm text-muted" disabled readOnly value={defaultValue ?? ""} type="date" />
+      <input
+        className="h-11 w-full cursor-not-allowed rounded-2xl border border-line bg-surface px-4 text-sm text-muted"
+        disabled
+        readOnly
+        type="date"
+        value={defaultValue ?? ""}
+      />
       <input name={name} type="hidden" value={defaultValue ?? ""} />
       <span className="block text-xs font-medium text-muted">Terkunci setelah target dibuat.</span>
     </label>
@@ -210,7 +235,9 @@ function EmployeeSelectField({
       <span className="text-sm font-semibold text-foreground">Karyawan</span>
       <select className="ui-select" defaultValue={defaultValue} name="userId" required>
         {teamUsers.map((option) => (
-          <option key={option.id} value={option.id}>{option.name}</option>
+          <option key={option.id} value={option.id}>
+            {option.name}
+          </option>
         ))}
       </select>
     </label>
@@ -226,18 +253,202 @@ function JobSelectField({ defaultValue }: { defaultValue?: string }) {
       <select className="ui-select" defaultValue={defaultValue} name="pekerjaan" required>
         {!hasKnownValue && defaultValue ? <option value={defaultValue}>{defaultValue}</option> : null}
         {JOB_OPTIONS.map((option) => (
-          <option key={option.name} value={option.name}>{option.name}</option>
+          <option key={option.name} value={option.name}>
+            {option.name}
+          </option>
         ))}
       </select>
     </label>
   );
 }
 
+type ManagerProgressLayout = "stack" | "grid";
+
+function isOverdue(row: ManagerProgressItem) {
+  if (row.closing || row.isDone || !row.targetSelesai) {
+    return false;
+  }
+
+  const targetDate = parseDate(row.targetSelesai);
+
+  if (!targetDate) {
+    return false;
+  }
+
+  targetDate.setHours(0, 0, 0, 0);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  return targetDate.getTime() < today.getTime();
+}
+
+function getProgressStatuses(row: ManagerProgressItem) {
+  const statuses: Array<{
+    label: string;
+    tone: "default" | "success" | "warning" | "pending";
+  }> = [];
+
+  if (row.closing) {
+    statuses.push({ label: "Closing", tone: "success" });
+  } else if (row.isDone) {
+    statuses.push({ label: "Done", tone: "success" });
+  } else {
+    statuses.push({ label: "Aktif", tone: "default" });
+    statuses.push({ label: "Ongoing", tone: "pending" });
+  }
+
+  if (row.tanggalRevisi && !row.revisiDone && !row.closing) {
+    statuses.push({ label: "Revisi", tone: "warning" });
+  }
+
+  if (isOverdue(row)) {
+    statuses.push({ label: "Terlambat", tone: "warning" });
+  }
+
+  return statuses;
+}
+
+function ProgressSummaryCard({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-[18px] border border-line bg-white px-3 py-3">
+      <p className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted">
+        {label}
+      </p>
+      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
+    </div>
+  );
+}
+
+function ProgressEditorContent({
+  dashboardTab,
+  pendingAction,
+  pendingRowId,
+  row,
+  teamUsers,
+  onQuickClose,
+  onSave,
+}: {
+  dashboardTab: "daily" | "addon" | "kpi";
+  pendingAction: "save" | "close" | null;
+  pendingRowId: string | null;
+  row: ManagerProgressItem;
+  teamUsers: DashboardUser[];
+  onQuickClose: (progressId: string) => Promise<void>;
+  onSave: (event: FormEvent<HTMLFormElement>, progressId: string) => Promise<void>;
+}) {
+  return (
+    <>
+      <form
+        action={updateManagerProgressAction}
+        className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+        onSubmit={(event) => void onSave(event, row.id)}
+      >
+        <input name="progressId" type="hidden" value={row.id} />
+        <input name="dashboardTab" type="hidden" value={dashboardTab} />
+        <JobSelectField defaultValue={row.pekerjaan} />
+        <EmployeeSelectField defaultValue={row.userId} teamUsers={teamUsers} />
+        <LockedDateField
+          defaultValue={formatDateInput(row.targetSelesai)}
+          label="Target selesai"
+          locked={Boolean(row.targetSelesai)}
+          name="targetSelesai"
+        />
+        <InputField
+          defaultValue={formatDateInput(row.tanggalMulai)}
+          label="Tanggal mulai"
+          name="tanggalMulai"
+          type="date"
+        />
+        <InputField
+          defaultValue={formatDateInput(row.tanggalSelesai)}
+          label="Tanggal selesai"
+          name="tanggalSelesai"
+          type="date"
+        />
+        <InputField
+          defaultValue={formatDateInput(row.tanggalRevisi)}
+          label="Tanggal revisi"
+          name="tanggalRevisi"
+          type="date"
+        />
+        <InputField
+          defaultValue={formatDateInput(row.revisiDone)}
+          label="Revisi done"
+          name="revisiDone"
+          type="date"
+        />
+        <TextareaField defaultValue={row.detail ?? ""} label="Detail pekerjaan" name="detail" />
+        <label className="ui-card flex items-center gap-3 px-4 py-3 text-sm font-semibold text-foreground">
+          <input defaultChecked={row.isDone} name="isDone" type="checkbox" />
+          Tandai done
+        </label>
+        <label className="ui-card flex items-center gap-3 px-4 py-3 text-sm font-semibold text-foreground">
+          <input defaultChecked={row.closing} name="closing" type="checkbox" />
+          Tandai closing
+        </label>
+        <div className="flex flex-wrap gap-3 md:col-span-2 xl:col-span-3">
+          <ActionButton disabled={pendingRowId === row.id && pendingAction === "save"}>
+            {pendingRowId === row.id && pendingAction === "save"
+              ? "Menyimpan..."
+              : "Simpan perubahan"}
+          </ActionButton>
+        </div>
+      </form>
+
+      <div className="mt-4 flex flex-wrap gap-3">
+        <form
+          action={closeProgressAction}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onQuickClose(row.id);
+          }}
+        >
+          <input name="progressId" type="hidden" value={row.id} />
+          <input name="dashboardTab" type="hidden" value={dashboardTab} />
+          <ActionButton
+            disabled={pendingRowId === row.id && pendingAction === "close"}
+            tone="success"
+          >
+            {pendingRowId === row.id && pendingAction === "close"
+              ? "Closing..."
+              : "Closing cepat"}
+          </ActionButton>
+        </form>
+        <form
+          action={cancelProgressAction}
+          onSubmit={(event) => {
+            if (
+              !window.confirm(
+                "Batalkan pekerjaan ini? Pekerjaan yang dibatalkan tidak akan masuk penilaian KPI.",
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <input name="progressId" type="hidden" value={row.id} />
+          <input name="dashboardTab" type="hidden" value={dashboardTab} />
+          <ActionButton tone="danger">Batalkan pekerjaan</ActionButton>
+        </form>
+      </div>
+    </>
+  );
+}
+
 export function ManagerProgressList({
+  layout = "stack",
   rows,
   teamUsers,
   dashboardTab = "daily",
 }: {
+  layout?: ManagerProgressLayout;
   rows: ManagerProgressItem[];
   teamUsers: DashboardUser[];
   dashboardTab?: "daily" | "addon" | "kpi";
@@ -248,9 +459,13 @@ export function ManagerProgressList({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pendingRowId, setPendingRowId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<"save" | "close" | null>(null);
+  const [openRowId, setOpenRowId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const initialUserId = rows[0]?.userId ?? teamUsers[0]?.id ?? "";
   const [selectedUserId, setSelectedUserId] = useState(initialUserId);
+
   const localRows = useMemo(() => {
     const rowMap = new Map<string, ManagerProgressItem>();
 
@@ -268,6 +483,7 @@ export function ManagerProgressList({
 
     return Array.from(rowMap.values());
   }, [optimisticRows, removedIds, rows]);
+
   const filterUsers = useMemo(() => {
     const users: Array<{ id: string; name: string }> = [];
     const seen = new Set<string>();
@@ -298,16 +514,19 @@ export function ManagerProgressList({
 
     return users;
   }, [localRows, teamUsers]);
-  const activeSelectedUserId =
-    filterUsers.some((user) => user.id === selectedUserId)
-      ? selectedUserId
-      : (filterUsers[0]?.id ?? "");
+
+  const activeSelectedUserId = filterUsers.some((user) => user.id === selectedUserId)
+    ? selectedUserId
+    : (filterUsers[0]?.id ?? "");
   const selectedUser =
     filterUsers.find((user) => user.id === activeSelectedUserId) ?? filterUsers[0];
   const selectedRows = useMemo(
     () => localRows.filter((row) => row.userId === selectedUser?.id),
     [localRows, selectedUser?.id],
   );
+  const openRow = openRowId
+    ? localRows.find((row) => row.id === openRowId) ?? null
+    : null;
 
   function toCompletedRow(row: ManagerProgressMutationRow): CompletedProgressRecapRow {
     return {
@@ -396,6 +615,10 @@ export function ManagerProgressList({
       return;
     }
 
+    if (openRowId === progressId) {
+      setOpenRowId(null);
+    }
+
     setRemovedIds((currentIds) => {
       const nextIds = new Set(currentIds);
       nextIds.add(result.row.id);
@@ -413,8 +636,47 @@ export function ManagerProgressList({
     syncDashboardInBackground();
   }
 
+  const closeDetailDrawer = useCallback(() => {
+    const activeRowId = openRowId;
+    setOpenRowId(null);
+
+    if (!activeRowId) {
+      return;
+    }
+
+    window.setTimeout(() => {
+      triggerRefs.current[activeRowId]?.focus();
+    }, 0);
+  }, [openRowId]);
+
+  useEffect(() => {
+    if (!openRow) {
+      return;
+    }
+
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDetailDrawer();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [closeDetailDrawer, openRow]);
+
   if (filterUsers.length === 0) {
-    return <EmptyState description="Belum ada akun karyawan yang bisa dipilih untuk pengelolaan pekerjaan." title="Belum ada karyawan" />;
+    return (
+      <EmptyState
+        description="Belum ada akun karyawan yang bisa dipilih untuk pengelolaan pekerjaan."
+        title="Belum ada karyawan"
+      />
+    );
   }
 
   return (
@@ -428,7 +690,9 @@ export function ManagerProgressList({
             value={activeSelectedUserId}
           >
             {filterUsers.map((user) => (
-              <option key={user.id} value={user.id}>{user.name}</option>
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
             ))}
           </select>
         </label>
@@ -445,74 +709,193 @@ export function ManagerProgressList({
       ) : null}
 
       {selectedRows.length === 0 ? (
-        <EmptyState description="Pekerjaan aktif karyawan terpilih akan muncul di sini. Pekerjaan yang dibatalkan atau sudah closing tidak tampil di daftar berjalan." title="Belum ada pekerjaan berjalan" />
+        <EmptyState
+          description="Pekerjaan aktif karyawan terpilih akan muncul di sini. Pekerjaan yang dibatalkan atau sudah closing tidak tampil di daftar berjalan."
+          title="Belum ada pekerjaan berjalan"
+        />
+      ) : layout === "grid" ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1440px]:grid-cols-4">
+            {selectedRows.map((row) => (
+              <article className="ui-surface flex h-full flex-col p-4 md:p-5" key={row.id}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-lg font-semibold text-foreground">{row.pekerjaan}</p>
+                    <p className="mt-1 text-sm text-muted">
+                      Dibuat {formatDate(row.createdAt)} - Bobot {getJobWeight(row.pekerjaan)} -{" "}
+                      {getJobGroupLabel(row.pekerjaan)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {getProgressStatuses(row).map((status) => (
+                      <StatusChip
+                        key={`${row.id}:${status.label}`}
+                        label={status.label}
+                        tone={status.tone}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <ProgressSummaryCard label="PIC" value={row.name} />
+                  <ProgressSummaryCard
+                    label="Target selesai"
+                    value={formatDate(row.targetSelesai)}
+                  />
+                  <ProgressSummaryCard
+                    label="Tanggal mulai"
+                    value={formatDate(row.tanggalMulai)}
+                  />
+                  <ProgressSummaryCard
+                    label="Kelompok"
+                    value={getJobGroupLabel(row.pekerjaan)}
+                  />
+                </div>
+
+                <div className="mt-4 flex-1">
+                  <p className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Detail pekerjaan
+                  </p>
+                  <p
+                    className="mt-2 text-sm leading-6 text-muted"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 4,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {row.detail?.trim() || "Belum ada detail pekerjaan."}
+                  </p>
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <button
+                    className="button-press ui-button-secondary"
+                    onClick={() => setOpenRowId(row.id)}
+                    ref={(node) => {
+                      triggerRefs.current[row.id] = node;
+                    }}
+                    type="button"
+                  >
+                    Lihat detail
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {openRow ? (
+            <div
+              className="fixed inset-0 z-[80] bg-black/35"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                  closeDetailDrawer();
+                }
+              }}
+            >
+              <div className="ml-auto h-full w-full max-w-3xl overflow-hidden bg-transparent">
+                <div
+                  aria-describedby="progress-detail-description"
+                  aria-labelledby="progress-detail-title"
+                  aria-modal="true"
+                  className="ui-panel h-full overflow-y-auto rounded-none border-y-0 border-r-0 p-5 md:p-6"
+                  role="dialog"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="inline-flex rounded-full border border-accent/15 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
+                        Detail progress
+                      </div>
+                      <h3
+                        className="mt-3 text-2xl font-bold text-foreground"
+                        id="progress-detail-title"
+                      >
+                        {openRow.pekerjaan}
+                      </h3>
+                      <p
+                        className="mt-2 text-sm leading-7 text-muted"
+                        id="progress-detail-description"
+                      >
+                        Edit detail progress, pindahkan PIC bila perlu, lalu simpan tanpa
+                        mengubah logika pekerjaan yang sudah berjalan.
+                      </p>
+                    </div>
+                    <button
+                      className="button-press ui-button-secondary"
+                      onClick={closeDetailDrawer}
+                      ref={closeButtonRef}
+                      type="button"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <ProgressSummaryCard label="PIC" value={openRow.name} />
+                    <ProgressSummaryCard
+                      label="Tanggal dibuat"
+                      value={formatDate(openRow.createdAt)}
+                    />
+                    <ProgressSummaryCard
+                      label="Bobot"
+                      value={String(getJobWeight(openRow.pekerjaan))}
+                    />
+                    <ProgressSummaryCard
+                      label="Kelompok"
+                      value={getJobGroupLabel(openRow.pekerjaan)}
+                    />
+                  </div>
+
+                  <div className="mt-6">
+                    <ProgressEditorContent
+                      dashboardTab={dashboardTab}
+                      onQuickClose={handleQuickClose}
+                      onSave={handleSave}
+                      pendingAction={pendingAction}
+                      pendingRowId={pendingRowId}
+                      row={openRow}
+                      teamUsers={teamUsers}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-3">
           {selectedRows.map((row) => (
-            <article className="ui-surface p-4 md:p-5" key={row.id}>
+            <article className="ui-surface p-4" key={row.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-lg font-semibold text-foreground">{row.pekerjaan}</p>
-                  {row.detail ? <p className="mt-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-7 text-muted">{row.detail}</p> : null}
-                  <p className="mt-1 text-sm text-muted">Dibuat {formatDate(row.createdAt)} • Bobot {getJobWeight(row.pekerjaan)} • {getJobGroupLabel(row.pekerjaan)}</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Dibuat {formatDate(row.createdAt)} - Bobot {getJobWeight(row.pekerjaan)} -{" "}
+                    {getJobGroupLabel(row.pekerjaan)}
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <StatusChip label={row.isDone ? "Done" : "Ongoing"} tone={row.isDone ? "success" : "pending"} />
-                  <StatusChip label={row.closing ? "Closed" : "Aktif"} tone={row.closing ? "success" : "default"} />
+                  {getProgressStatuses(row).map((status) => (
+                    <StatusChip
+                      key={`${row.id}:${status.label}`}
+                      label={status.label}
+                      tone={status.tone}
+                    />
+                  ))}
                 </div>
               </div>
-              <form
-                action={updateManagerProgressAction}
-                className="mt-5 grid gap-4 xl:grid-cols-3"
-                onSubmit={(event) => void handleSave(event, row.id)}
-              >
-                <input name="progressId" type="hidden" value={row.id} />
-                <input name="dashboardTab" type="hidden" value={dashboardTab} />
-                <JobSelectField defaultValue={row.pekerjaan} />
-                <EmployeeSelectField defaultValue={row.userId} teamUsers={teamUsers} />
-                <LockedDateField defaultValue={formatDateInput(row.targetSelesai)} label="Target selesai" locked={Boolean(row.targetSelesai)} name="targetSelesai" />
-                <InputField defaultValue={formatDateInput(row.tanggalMulai)} label="Tanggal mulai" name="tanggalMulai" type="date" />
-                <InputField defaultValue={formatDateInput(row.tanggalSelesai)} label="Tanggal selesai" name="tanggalSelesai" type="date" />
-                <InputField defaultValue={formatDateInput(row.tanggalRevisi)} label="Tanggal revisi" name="tanggalRevisi" type="date" />
-                <InputField defaultValue={formatDateInput(row.revisiDone)} label="Revisi done" name="revisiDone" type="date" />
-                <TextareaField defaultValue={row.detail ?? ""} label="Detail pekerjaan" name="detail" />
-                <label className="ui-card flex items-center gap-3 px-4 py-3 text-sm font-semibold text-foreground"><input defaultChecked={row.isDone} name="isDone" type="checkbox" />Tandai done</label>
-                <label className="ui-card flex items-center gap-3 px-4 py-3 text-sm font-semibold text-foreground"><input defaultChecked={row.closing} name="closing" type="checkbox" />Tandai closing</label>
-                <div className="flex flex-wrap gap-3 xl:col-span-3">
-                  <ActionButton disabled={pendingRowId === row.id && pendingAction === "save"}>
-                    {pendingRowId === row.id && pendingAction === "save" ? "Menyimpan..." : "Simpan perubahan"}
-                  </ActionButton>
-                </div>
-              </form>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <form
-                  action={closeProgressAction}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void handleQuickClose(row.id);
-                  }}
-                >
-                  <input name="progressId" type="hidden" value={row.id} />
-                  <input name="dashboardTab" type="hidden" value={dashboardTab} />
-                  <ActionButton
-                    disabled={pendingRowId === row.id && pendingAction === "close"}
-                    tone="success"
-                  >
-                    {pendingRowId === row.id && pendingAction === "close" ? "Closing..." : "Closing cepat"}
-                  </ActionButton>
-                </form>
-                <form
-                  action={cancelProgressAction}
-                  onSubmit={(event) => {
-                    if (!window.confirm("Batalkan pekerjaan ini? Pekerjaan yang dibatalkan tidak akan masuk penilaian KPI.")) {
-                      event.preventDefault();
-                    }
-                  }}
-                >
-                  <input name="progressId" type="hidden" value={row.id} />
-                  <input name="dashboardTab" type="hidden" value={dashboardTab} />
-                  <ActionButton tone="danger">Batalkan pekerjaan</ActionButton>
-                </form>
+              <div className="mt-4">
+                <ProgressEditorContent
+                  dashboardTab={dashboardTab}
+                  onQuickClose={handleQuickClose}
+                  onSave={handleSave}
+                  pendingAction={pendingAction}
+                  pendingRowId={pendingRowId}
+                  row={row}
+                  teamUsers={teamUsers}
+                />
               </div>
             </article>
           ))}

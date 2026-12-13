@@ -1,12 +1,16 @@
 import { UserRole } from "@prisma/client";
+import { redirect } from "next/navigation";
 
 import { DashboardShell } from "@/components/dashboard-shell";
 import { SettingsAdminTools } from "@/components/settings-admin-tools";
+import { SettingsCompensationForm } from "@/components/settings-compensation-form";
+import { SettingsEmployeeQuoteForm } from "@/components/settings-employee-quote-form";
 import { SettingsMaintenanceForms } from "@/components/settings-maintenance-forms";
 import { SettingsPasswordForm } from "@/components/settings-password-form";
 import { SettingsTeamForm } from "@/components/settings-team-form";
 import { SettingsWorkdayOverridesForm } from "@/components/settings-workday-overrides-form";
 import { canResetManagedPasswords, requireAuthenticatedUser } from "@/lib/auth";
+import { getEmployeeCompensationSummaries } from "@/lib/compensation";
 import { prisma } from "@/lib/prisma";
 import {
   buildActiveKaryawanWhere,
@@ -20,6 +24,11 @@ export const revalidate = 0;
 
 export default async function SettingsPage() {
   const user = await requireAuthenticatedUser();
+
+  if (user.role === UserRole.WORKLIST_ADMIN) {
+    redirect("/unauthorized");
+  }
+
   const attendanceSafeMonths =
     user.role === UserRole.OWNER ? await getAttendanceSafeMonths() : [];
   const teamMembers =
@@ -33,13 +42,13 @@ export default async function SettingsPage() {
     : [];
   const kpiLockData =
     user.role === UserRole.OWNER ? await getOwnerKpiLockData() : null;
+  const compensationSummaries =
+    user.role === UserRole.OWNER ? await getOwnerCompensationSummaries() : [];
 
   return (
     <DashboardShell
-      auxiliaryLink={{
-        href: "/dashboard",
-        label: "Kembali ke Dashboard",
-      }}
+      activeNavigationHref="/settings"
+      auxiliaryLink={null}
       description="Kelola keamanan akun pribadi Anda di sini. Password baru akan langsung berlaku untuk login berikutnya."
       title="Pengaturan Akun"
       user={user}
@@ -83,6 +92,10 @@ export default async function SettingsPage() {
 
       {user.role === UserRole.OWNER ? (
         <section className="mt-6 space-y-6">
+          <SettingsCompensationForm summaries={compensationSummaries} />
+
+          <SettingsEmployeeQuoteForm employees={teamMembers} />
+
           <SettingsTeamForm
             archiveFeatureReady={archiveFeatureReady}
             isProvisioningReady
@@ -116,6 +129,35 @@ export default async function SettingsPage() {
       ) : null}
     </DashboardShell>
   );
+}
+
+async function getOwnerCompensationSummaries() {
+  const summaries = await getEmployeeCompensationSummaries();
+
+  return summaries.map((summary) => ({
+    userId: summary.userId,
+    userName: summary.userName,
+    current: summary.current
+      ? {
+          id: summary.current.id,
+          payScheme: summary.current.payScheme,
+          monthlySalary: summary.current.monthlySalary,
+          dailyRate: summary.current.dailyRate,
+          effectiveFrom: summary.current.effectiveFrom.toISOString(),
+          effectiveUntil: summary.current.effectiveUntil?.toISOString() ?? null,
+          createdByName: summary.current.createdByName,
+        }
+      : null,
+    history: summary.history.map((record) => ({
+      id: record.id,
+      payScheme: record.payScheme,
+      monthlySalary: record.monthlySalary,
+      dailyRate: record.dailyRate,
+      effectiveFrom: record.effectiveFrom.toISOString(),
+      effectiveUntil: record.effectiveUntil?.toISOString() ?? null,
+      createdByName: record.createdByName,
+    })),
+  }));
 }
 
 async function getResettableUsers(role: UserRole) {
@@ -229,6 +271,8 @@ async function getOwnerTeamMembers() {
       id: true,
       name: true,
       email: true,
+      employeeQuote: true,
+      employeePersonalityType: true,
     },
   });
 }

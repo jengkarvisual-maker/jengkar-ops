@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { UserRole, WorkdayOverrideType } from "@prisma/client";
+import { EmployeePersonalityType, PayScheme, UserRole, WorkdayOverrideType } from "@prisma/client";
 
 import {
   canResetManagedPasswords,
   canResetTargetUserPassword,
   requireAuthenticatedUser,
 } from "@/lib/auth";
+import { setEmployeeCompensation } from "@/lib/compensation";
 import { EXCLUDED_OPERATIONAL_EMAILS } from "@/lib/constants";
 import { isKpiMonthLocked, syncAllKpisForMonth, syncUserKpisForDates } from "@/lib/kpi";
 import { hashPassword, verifyPassword } from "@/lib/passwords";
@@ -54,6 +55,16 @@ export type LockKpiMonthState = {
 };
 
 export type WorkdayOverrideState = {
+  error: string | null;
+  success: string | null;
+};
+
+export type CompensationState = {
+  error: string | null;
+  success: string | null;
+};
+
+export type EmployeeQuoteState = {
   error: string | null;
   success: string | null;
 };
@@ -775,6 +786,172 @@ export async function resetManagedPasswordAction(
   return {
     error: null,
     success: `Password untuk ${targetUser.name} berhasil direset. Berikan password baru ini secara aman kepada pemilik akun.`,
+  };
+}
+
+export async function saveEmployeeQuoteAction(
+  _previousState: EmployeeQuoteState,
+  formData: FormData,
+): Promise<EmployeeQuoteState> {
+  const user = await requireAuthenticatedUser();
+
+  if (user.role !== UserRole.OWNER) {
+    return {
+      error: "Hanya Owner yang dapat mengubah Quote Karyawan.",
+      success: null,
+    };
+  }
+
+  const targetUserId = String(formData.get("targetUserId") ?? "").trim();
+  const quote = String(formData.get("quote") ?? "").replace(/\s+/g, " ").trim();
+  const personalityType = String(formData.get("personalityType") ?? "").trim();
+
+  if (!targetUserId) {
+    return {
+      error: "Pilih karyawan terlebih dahulu.",
+      success: null,
+    };
+  }
+
+  if (!quote) {
+    return {
+      error: "Quote tidak boleh kosong.",
+      success: null,
+    };
+  }
+
+  if (quote.length > 500) {
+    return {
+      error: "Quote maksimal 500 karakter.",
+      success: null,
+    };
+  }
+
+  if (!Object.values(EmployeePersonalityType).includes(personalityType as EmployeePersonalityType)) {
+    return {
+      error: "Personality Type belum valid.",
+      success: null,
+    };
+  }
+
+  const targetUser = await findUserByIdWithArchiveState(targetUserId);
+
+  if (!targetUser || targetUser.role !== UserRole.KARYAWAN || !targetUser.isActive) {
+    return {
+      error: "Karyawan aktif tidak ditemukan.",
+      success: null,
+    };
+  }
+
+  await prisma.user.update({
+    where: {
+      id: targetUser.id,
+    },
+    data: {
+      employeePersonalityType: personalityType as EmployeePersonalityType,
+      employeeQuote: quote,
+    },
+  });
+
+  refreshDashboardAndSettings();
+
+  return {
+    error: null,
+    success: `Quote ${targetUser.name} berhasil disimpan.`,
+  };
+}
+
+function parseMoneyInput(value: FormDataEntryValue | null) {
+  const normalized = String(value ?? "").replace(/[^\d]/g, "");
+
+  if (!normalized) {
+    return 0;
+  }
+
+  const parsed = Number(normalized);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+export async function saveEmployeeCompensationAction(
+  _previousState: CompensationState,
+  formData: FormData,
+): Promise<CompensationState> {
+  const user = await requireAuthenticatedUser();
+
+  if (user.role !== UserRole.OWNER) {
+    return {
+      error: "Hanya Owner yang dapat mengubah skema pengupahan.",
+      success: null,
+    };
+  }
+
+  const targetUserId = String(formData.get("targetUserId") ?? "").trim();
+  const paySchemeValue = String(formData.get("payScheme") ?? "").trim();
+  const effectiveFrom = parseDateInput(formData.get("effectiveFrom"));
+  const monthlySalary = parseMoneyInput(formData.get("monthlySalary"));
+  const dailyRate = parseMoneyInput(formData.get("dailyRate"));
+
+  if (!targetUserId || !effectiveFrom) {
+    return {
+      error: "Pilih karyawan dan tanggal berlaku mulai.",
+      success: null,
+    };
+  }
+
+  if (paySchemeValue !== PayScheme.MONTHLY && paySchemeValue !== PayScheme.DAILY) {
+    return {
+      error: "Skema pengupahan belum valid.",
+      success: null,
+    };
+  }
+
+  if (monthlySalary === null || dailyRate === null) {
+    return {
+      error: "Nominal gaji/tarif harus berupa angka rupiah yang valid.",
+      success: null,
+    };
+  }
+
+  if (paySchemeValue === PayScheme.MONTHLY && monthlySalary < 0) {
+    return {
+      error: "Gaji bulanan belum valid.",
+      success: null,
+    };
+  }
+
+  if (paySchemeValue === PayScheme.DAILY && dailyRate <= 0) {
+    return {
+      error: "Tarif harian wajib lebih besar dari Rp0.",
+      success: null,
+    };
+  }
+
+  try {
+    await setEmployeeCompensation({
+      userId: targetUserId,
+      payScheme: paySchemeValue,
+      monthlySalary,
+      dailyRate,
+      effectiveFrom,
+      createdByUserId: user.id,
+    });
+  } catch (error) {
+    console.error("saveEmployeeCompensationAction", error);
+    return {
+      error:
+        error instanceof Error && error.message === "KARYAWAN_TIDAK_DITEMUKAN"
+          ? "Karyawan tidak ditemukan."
+          : "Skema pengupahan belum berhasil disimpan.",
+      success: null,
+    };
+  }
+
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+
+  return {
+    error: null,
+    success: "Skema pengupahan berhasil disimpan tanpa mengubah histori periode sebelumnya.",
   };
 }
 

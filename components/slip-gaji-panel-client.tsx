@@ -68,11 +68,13 @@ function MoneyField({
 }
 
 export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProps) {
-  const [baseSalary, setBaseSalary] = useState(0);
-  const [overtimeRate, setOvertimeRate] = useState(0);
-  const [addonPriceMap, setAddonPriceMap] = useState<Record<string, number>>(
-    Object.fromEntries(data.addonItems.map((item) => [item.addonType, 0])),
-  );
+  const [baseSalary, setBaseSalary] = useState(data.earningSummary?.basePay ?? 0);
+  const defaultOvertimeRate =
+    data.overtimeTotalHours > 0 && data.earningSummary?.overtimeAmount
+      ? Math.round(data.earningSummary.overtimeAmount / data.overtimeTotalHours)
+      : 0;
+  const [overtimeRate, setOvertimeRate] = useState(defaultOvertimeRate);
+  const [monthlyRevenue, setMonthlyRevenue] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -80,28 +82,15 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
     () => data.overtimeTotalHours * overtimeRate,
     [data.overtimeTotalHours, overtimeRate],
   );
+  const revenueFee = useMemo(() => Math.round(monthlyRevenue * 0.1), [monthlyRevenue]);
 
-  const addonRows = useMemo(
-    () =>
-      data.addonItems.map((item) => {
-        const price = addonPriceMap[item.addonType] ?? 0;
-        return {
-          ...item,
-          price,
-          total: item.quantity * price,
-        };
-      }),
-    [addonPriceMap, data.addonItems],
+  const totalMonthlyIncome = useMemo(
+    () => baseSalary + totalOvertimePay + (data.earningSummary?.addonAmount ?? 0) + data.bonusKpi + revenueFee,
+    [baseSalary, totalOvertimePay, data.earningSummary?.addonAmount, data.bonusKpi, revenueFee],
   );
-
-  const totalAddonPay = useMemo(
-    () => addonRows.reduce((sum, item) => sum + item.total, 0),
-    [addonRows],
-  );
-
-  const totalReceived = useMemo(
-    () => baseSalary + totalOvertimePay + totalAddonPay + data.bonusKpi,
-    [baseSalary, totalOvertimePay, totalAddonPay, data.bonusKpi],
+  const salaryTransferEstimate = useMemo(
+    () => baseSalary + data.bonusKpi + revenueFee,
+    [baseSalary, data.bonusKpi, revenueFee],
   );
 
   const canExport = Boolean(data.selectedUserId && data.selectedMonthKey && !isExporting);
@@ -125,7 +114,7 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
           monthKey: data.selectedMonthKey,
           baseSalary,
           overtimeRate,
-          addonPrices: Object.fromEntries(addonRows.map((row) => [row.addonType, row.price])),
+          monthlyRevenue,
         }),
       });
 
@@ -186,20 +175,35 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
       {!data.selectedUserId ? (
         <EmptyState
           title="Pilih karyawan terlebih dahulu"
-          description="Setelah karyawan dipilih, sistem akan menampilkan data absensi, lembur, add-on, KPI, bonus KPI, dan ringkasan gaji untuk bulan yang dipilih."
+          description="Setelah karyawan dipilih, sistem akan menampilkan data absensi, lembur, KPI, bonus KPI, dan ringkasan gaji untuk bulan yang dipilih."
         />
       ) : (
         <>
           <section className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <article className="ui-card p-4 md:p-5">
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Gaji Pokok</p>
+                <p className="text-sm font-semibold text-foreground">Gaji Pokok / Upah Harian</p>
                 <p className="text-sm leading-6 text-muted">
-                  Isi nominal gaji pokok manual. Jika kosong, sistem membaca Rp0.
+                  Jika skema sudah dikonfigurasi, sistem mengisi otomatis dari histori kompensasi.
                 </p>
               </div>
               <div className="mt-4">
-                <MoneyField label="Nominal gaji pokok" value={baseSalary} onChange={setBaseSalary} />
+                {data.earningSummary ? (
+                  <div className="mb-4 rounded-[18px] border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
+                    <p className="font-semibold text-foreground">
+                      {data.earningSummary.payScheme === "DAILY" ? "Harian" : "Bulanan"}
+                    </p>
+                    {data.earningSummary.payScheme === "DAILY" ? (
+                      <p>
+                        {data.earningSummary.paidDays} hari dibayar ×{" "}
+                        {formatCurrency(data.earningSummary.dailyRate)}
+                      </p>
+                    ) : (
+                      <p>{formatCurrency(data.earningSummary.monthlySalary)} / bulan</p>
+                    )}
+                  </div>
+                ) : null}
+                <MoneyField label="Nominal base pay" value={baseSalary} onChange={setBaseSalary} />
               </div>
             </article>
 
@@ -242,61 +246,27 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
                 ) : null}
               </div>
             </article>
+
+            <article className="ui-card p-4 md:p-5">
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-foreground">Fee Omzet</p>
+                <p className="text-sm leading-6 text-muted">
+                  Sementara diisi manual. Sistem menghitung 10% dari omzet bulan terpilih.
+                </p>
+              </div>
+              <div className="mt-4 space-y-3">
+                <MoneyField
+                  helper={`Fee omzet 10%: ${formatCurrency(revenueFee)}`}
+                  label="Omzet bulan ini"
+                  value={monthlyRevenue}
+                  onChange={setMonthlyRevenue}
+                />
+                <SummaryRow label="Fee omzet 10%" strong value={formatCurrency(revenueFee)} />
+              </div>
+            </article>
           </section>
 
           <section className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-            <article className="ui-panel p-5 md:p-6">
-              <div className="border-b border-line/80 pb-5">
-                <h2 className="text-[1.4rem] font-extrabold tracking-[-0.03em] text-foreground">Uang Pekerjaan Add-on</h2>
-                <p className="mt-2 text-sm leading-6 text-muted">
-                  Daftar di bawah hanya membaca add-on existing milik {data.selectedUserName} pada {data.selectedMonthLabel}.
-                </p>
-              </div>
-              <div className="pt-5">
-                {addonRows.length === 0 ? (
-                  <EmptyState
-                    description="Karyawan ini belum memiliki pekerjaan add-on pada periode yang dipilih."
-                    title="Belum ada pekerjaan add-on"
-                  />
-                ) : (
-                  <div className="space-y-4">
-                    {addonRows.map((item) => (
-                      <div
-                        className="grid gap-3 rounded-[20px] border border-line bg-surface p-4 md:grid-cols-[minmax(0,1fr)_120px_minmax(0,0.95fr)_160px] md:items-end"
-                        key={item.addonType}
-                      >
-                        <div>
-                          <p className="text-sm font-semibold text-foreground">{item.addonTypeLabel}</p>
-                          <p className="mt-1 text-xs text-muted">Qty: {item.quantity}</p>
-                        </div>
-                        <div className="rounded-[18px] border border-line bg-white px-3 py-3 text-sm text-foreground">
-                          Qty {item.quantity}
-                        </div>
-                        <MoneyField
-                          helper={`Harga/item ${formatCurrency(item.price)}`}
-                          label="Harga per item"
-                          onChange={(value) =>
-                            setAddonPriceMap((previous) => ({
-                              ...previous,
-                              [item.addonType]: value,
-                            }))
-                          }
-                          value={item.price}
-                        />
-                        <div className="rounded-[18px] border border-line bg-white px-4 py-3">
-                          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Total</p>
-                          <p className="mt-1 text-sm font-semibold text-foreground">{formatCurrency(item.total)}</p>
-                        </div>
-                      </div>
-                    ))}
-                    <div className="rounded-[22px] border border-line bg-white px-4 py-4">
-                      <SummaryRow label="Total uang add-on" strong value={formatCurrency(totalAddonPay)} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </article>
-
             <div className="space-y-4">
               <article className="ui-card p-4 md:p-5">
                 <h2 className="text-lg font-semibold text-foreground">Rekap Absensi Bulanan</h2>
@@ -334,10 +304,25 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
                 <div className="space-y-2 pt-5">
                   <SummaryRow label="Gaji Pokok" value={formatCurrency(baseSalary)} />
                   <SummaryRow label="Total Uang Lembur" value={formatCurrency(totalOvertimePay)} />
-                  <SummaryRow label="Total Uang Pekerjaan Add-on" value={formatCurrency(totalAddonPay)} />
+                  <SummaryRow
+                    label="Pekerjaan Add On"
+                    value={formatCurrency(data.earningSummary?.addonAmount ?? 0)}
+                  />
                   <SummaryRow label="Bonus KPI" value={formatCurrency(data.bonusKpi)} />
-                  <SummaryRow label="Total Diterima" strong value={formatCurrency(totalReceived)} />
+                  <SummaryRow label="Fee Omzet 10%" value={formatCurrency(revenueFee)} />
+                  <SummaryRow label="Total Penghasilan Bulanan" strong value={formatCurrency(totalMonthlyIncome)} />
+                  <SummaryRow
+                    label="Reimbursement"
+                    value={formatCurrency(data.earningSummary?.reimbursementAmount ?? 0)}
+                  />
+                  <SummaryRow
+                    label="Estimasi Transfer Gaji"
+                    value={formatCurrency(salaryTransferEstimate)}
+                  />
                 </div>
+                <p className="mt-4 border-t border-line/70 pt-4 text-xs leading-5 text-muted">
+                  Uang Lembur, Pekerjaan Add On, dan Reimbursement sudah diterima per minggu.
+                </p>
                 <div className="mt-5 flex flex-col gap-3">
                   <button
                     className="ui-button-primary button-press disabled:cursor-not-allowed disabled:opacity-50"

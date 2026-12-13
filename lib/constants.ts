@@ -29,6 +29,12 @@ export const INITIAL_USERS = [
     role: UserRole.ADMIN,
   },
   {
+    name: "Admin Worklist Rumah Jengkar",
+    email: "admin2@rumahjengkar.com",
+    role: UserRole.WORKLIST_ADMIN,
+    password: "admin5585",
+  },
+  {
     name: "Finance Rumah Jengkar",
     email: "finance@rumahjengkar.com",
     role: UserRole.KARYAWAN,
@@ -90,6 +96,10 @@ export const ROLE_COPY = {
     label: "Admin",
     description: "Mengelola progres harian, membantu validasi data, dan memantau ritme tim.",
   },
+  WORKLIST_ADMIN: {
+    label: "Admin Worklist",
+    description: "Akses terbatas untuk mengelola worklist dan melihat KPI bulan berjalan.",
+  },
   KARYAWAN: {
     label: "Karyawan",
     description: "Mengisi absensi, memperbarui progres kerja, dan melihat KPI pribadi.",
@@ -116,5 +126,43 @@ export const CORE_MODULES = [
     title: "Bonus Tahunan",
     description:
       "Bonus pool 10 persen laba bersih dengan distribusi berbasis KPI tahunan yang eligible.",
+  },
+] as const;
+
+export const APP_INTERNAL_NAVIGATION = [
+  {
+    href: "/dashboard",
+    label: "Dashboard",
+  },
+  {
+    href: "/reimburst-addon",
+    label: "Reimburst & Add On",
+  },
+  {
+    href: "/payments",
+    label: "Pembayaran",
+  },
+  {
+    href: "/settings",
+    label: "Pengaturan",
+  },
+] as const;
+
+export const EMPLOYEE_INTERNAL_NAVIGATION = [
+  {
+    href: "/dashboard",
+    label: "Dashboard",
+  },
+  {
+    href: "/dashboard?employeeTab=progress",
+    label: "Progress Kerja",
+  },
+  {
+    href: "/dashboard?employeeTab=overtime",
+    label: "Lembur",
+  },
+  {
+    href: "/reimburst-addon",
+    label: "Reimburst & Add On",
   },
 ] as const;

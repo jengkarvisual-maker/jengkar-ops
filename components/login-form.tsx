@@ -32,7 +32,7 @@ export function LoginForm({ submitDisabled = false }: LoginFormProps) {
   }, [router, startTransition, state.redirectTo]);
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form action={formAction} className="relative z-[70] space-y-4 pointer-events-auto">
       <div className="grid gap-3 md:grid-cols-[1fr_1fr]">
         <div>
           <label className="sr-only" htmlFor="email">
@@ -49,7 +49,7 @@ export function LoginForm({ submitDisabled = false }: LoginFormProps) {
           />
         </div>
 
-        <div className="relative">
+        <div className="relative z-10">
           <label className="sr-only" htmlFor="password">
             Password
           </label>
@@ -64,7 +64,7 @@ export function LoginForm({ submitDisabled = false }: LoginFormProps) {
           />
           <button
             aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-            className="button-press ui-button-secondary absolute right-1.5 top-1/2 h-9 -translate-y-1/2 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-60"
+            className="button-press ui-button-secondary touch-manipulation absolute right-1.5 top-1/2 z-10 h-9 -translate-y-1/2 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-60"
             disabled={isPending}
             onClick={() => setShowPassword((current) => !current)}
             type="button"
@@ -81,7 +81,7 @@ export function LoginForm({ submitDisabled = false }: LoginFormProps) {
       ) : null}
 
       <button
-        className="button-press ui-button-primary h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-60"
+        className="button-press ui-button-primary touch-manipulation relative z-10 h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-60"
         disabled={isSubmitLocked}
         type="submit"
       >

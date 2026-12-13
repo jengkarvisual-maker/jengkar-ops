@@ -11,6 +11,7 @@ datasource db {
 enum UserRole {
   OWNER
   ADMIN
+  WORKLIST_ADMIN
   KARYAWAN
 }
 
@@ -18,6 +19,53 @@ enum AttendanceStatus {
   ONTIME
   LATE
   OFF
+}
+
+enum AttendanceRuleVersion {
+  LEGACY
+  V2
+}
+
+enum AttendanceArrivalStatus {
+  DATANG_LEBIH_AWAL
+  TEPAT_WAKTU
+  TERLAMBAT
+  WAKTU_CHECKIN_TIDAK_NORMAL
+}
+
+enum AttendanceDepartureStatus {
+  PULANG_LEBIH_AWAL
+  TEPAT_WAKTU
+  KANDIDAT_LEMBUR_SORE
+  BELUM_CHECKOUT
+}
+
+enum AttendanceOvertimeStatus {
+  NONE
+  CALCULATED
+  PENDING_REVIEW
+  MISSING_CHECKOUT
+  CORRECTION_REQUESTED
+  APPROVED
+  PARTIALLY_APPROVED
+  REJECTED
+  AUTO_CLOSED
+  CANCELED
+}
+
+enum AttendanceRequestStatus {
+  PENDING_REVIEW
+  APPROVED
+  PARTIALLY_APPROVED
+  REJECTED
+  AUTO_CLOSED
+}
+
+enum AttendanceAuditSource {
+  SYSTEM
+  EMPLOYEE
+  OWNER
+  ADMIN
 }
 
 enum StopCardStatus {
@@ -41,6 +89,190 @@ enum AddonType {
   ASSIST_MU_CLASS
 }
 
+enum BillingSubmissionType {
+  REIMBURSEMENT
+  ADD_ON
+}
+
+enum BillingBrand {
+  THEPHOTOWORKS
+  PHOTOHOMESTUDIO
+  BLISS_BY_PUY
+  JENGKAR_VISUAL
+  JENGKAR_MEDIA
+  WAJU_ATTIRE
+  RUMAH_DAMPIT
+  RUMAH_JENGKAR_INTERNAL
+  LINTAS_BRAND
+}
+
+enum SalesMarketingPermissionRole {
+  SALES_MARKETING_ADMIN
+}
+
+enum SalesMarketingReportStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+  REVISION_REQUESTED
+}
+
+enum SalesMarketingManagerKpiCategory {
+  INSTAGRAM_POST
+  THREADS_POST
+  INSTAGRAM_COMMENT
+  THREADS_COMMENT
+  REPLY_COMMENT
+  INSTAGRAM_STORY_REPOST
+  APPROACHING
+  FOLLOW_UP
+}
+
+enum SalesMarketingManagerReportStatus {
+  DRAFT
+  COMPLETE
+  NOT_ASSESSED
+}
+
+enum SalesMarketingManagerAttachmentKind {
+  KPI_EVIDENCE
+  SALES_CONTRACT
+}
+
+enum SalesMarketingManagerAttachmentStatus {
+  PENDING
+  UPLOADED
+  FAILED
+  DELETED
+}
+
+enum SalesMarketingManagerPaymentStatus {
+  BELUM_DP
+  SUDAH_DP
+  LUNAS
+}
+
+enum MarketingActivityType {
+  CONTENT_POSTING
+  CONTENT_REVISI
+  DM_OUTREACH
+  BROADCAST
+  FOLLOW_UP
+  MEETING
+  OTHER
+}
+
+enum MarketingActivityResult {
+  DRAFT
+  DONE
+  NEED_FOLLOW_UP
+  NO_RESPONSE
+  CONVERTED_TO_PROSPECT
+}
+
+enum ProspectCategory {
+  WARM_LEAD
+  COLD_LEAD
+  REPEAT_CLIENT
+  PARTNER
+  OTHER
+}
+
+enum CommunicationChannel {
+  WHATSAPP
+  INSTAGRAM
+  TELEGRAM
+  EMAIL
+  PHONE
+  OFFLINE
+  OTHER
+}
+
+enum ProspectStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  OFFER_SENT
+  WON
+  LOST
+  INACTIVE
+}
+
+enum SalesActivityType {
+  PROSPECTING
+  FOLLOW_UP
+  MEETING
+  OFFER
+  DP
+  PELUNASAN
+  CLOSING
+  OTHER
+}
+
+enum SalesTransactionStatus {
+  DRAFT
+  WAITING_DP
+  DP_RECEIVED
+  WAITING_FULL_PAYMENT
+  PAID
+  CANCELED
+}
+
+enum AddonWorkType {
+  TAKE_CONTENT
+  EDIT_CONTENT
+  TALENT_CONTENT
+  ASSIST_MAKEUP_WEDDING
+  ASSIST_MAKEUP_OTHER
+  MAKEUP_BY_TEAM
+  PHOTO_TPW
+  PHOTO_PHS
+  PHOTO_JV
+  MEETING
+}
+
+enum TelegramDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum BillingSubmissionStatus {
+  ACTIVE
+  CANCELED
+}
+
+enum CancellationReason {
+  DUPLICATE
+  WRONG_INPUT
+  INVALID_DATA
+  OTHER
+}
+
+enum PaymentReceiptStatus {
+  PAID
+  VOID
+}
+
+enum PaymentReceiptItemType {
+  REIMBURSEMENT
+  ADD_ON
+  OVERTIME
+}
+
+enum PayScheme {
+  MONTHLY
+  DAILY
+}
+
+enum EmployeePersonalityType {
+  GENERATOR
+  MANIFESTOR
+  MANIFESTING_GENERATOR
+  PROJECTOR
+  REFLECTOR
+}
+
 enum WorkdayOverrideType {
   HOLIDAY
   SPECIAL_WORKDAY
@@ -54,6 +286,9 @@ model User {
   email         String         @unique
   role          UserRole
   isActive      Boolean        @default(true)
+  employmentStartDate DateTime? @db.Date
+  employeeQuote String?
+  employeePersonalityType EmployeePersonalityType?
   archivedAt    DateTime?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
@@ -61,13 +296,49 @@ model User {
   stopCards     StopCard[]
   hiddenStopCards StopCard[]   @relation("StopCardHiddenByOwner")
   dailyProgress DailyProgress[]
+  plannerDailyBriefingAcks PlannerDailyBriefingAck[]
   addons        EmployeeAddon[]
+  billingSubmissions BillingSubmission[]
+  paidBillingSubmissions BillingSubmission[] @relation("BillingSubmissionPaidBy")
+  paymentReceipts PaymentReceipt[] @relation("PaymentReceiptEmployee")
+  confirmedPaymentReceipts PaymentReceipt[] @relation("PaymentReceiptConfirmedBy")
+  voidedPaymentReceipts PaymentReceipt[] @relation("PaymentReceiptVoidedBy")
   monthlyKpis   KpiMonthly[]
   yearlyKpis    KpiYearly[]
   lockedKpiMonths KpiMonthLock[] @relation("KpiMonthLockedBy")
   createdWorkdayOverrides WorkdayOverride[] @relation("WorkdayOverrideCreatedBy")
+  reviewedAttendances Attendance[] @relation("AttendanceOvertimeReviewedBy")
+  canceledOvertimeAttendances Attendance[] @relation("AttendanceOvertimeCanceledBy")
+  attendancePayValueUpdates Attendance[] @relation("AttendancePayValueUpdatedBy")
+  attendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("AttendanceCorrectionRequester")
+  reviewedAttendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("AttendanceCorrectionReviewer")
+  attendanceAuditLogs AttendanceAuditLog[]
+  canceledBillingSubmissions BillingSubmission[] @relation("BillingSubmissionCanceledBy")
+  billingSubmissionAuditLogs BillingSubmissionAuditLog[]
+  compensationRecords EmployeeCompensation[] @relation("EmployeeCompensationUser")
+  createdCompensationRecords EmployeeCompensation[] @relation("EmployeeCompensationCreatedBy")
+  salesMarketingPermission SalesMarketingPermission? @relation("SalesMarketingPermissionUser")
+  grantedSalesMarketingPermissions SalesMarketingPermission[] @relation("SalesMarketingPermissionGrantedBy")
+  salesMarketingActivities SalesMarketingActivity[] @relation("SalesMarketingActivityUser")
+  createdSalesMarketingActivities SalesMarketingActivity[] @relation("SalesMarketingActivityCreatedBy")
+  reviewedSalesMarketingActivities SalesMarketingActivity[] @relation("SalesMarketingActivityReviewedBy")
+  salesMarketingProspects SalesMarketingProspect[] @relation("SalesMarketingProspectOwner")
+  createdSalesMarketingProspects SalesMarketingProspect[] @relation("SalesMarketingProspectCreatedBy")
+  salesMarketingTransactions SalesMarketingTransaction[] @relation("SalesMarketingTransactionUser")
+  createdSalesMarketingTransactions SalesMarketingTransaction[] @relation("SalesMarketingTransactionCreatedBy")
+  reviewedSalesMarketingTransactions SalesMarketingTransaction[] @relation("SalesMarketingTransactionReviewedBy")
+  salesMarketingAuditLogs SalesMarketingAuditLog[] @relation("SalesMarketingAuditActor")
+  salesMarketingManagerAssignments SalesMarketingManagerAssignment[] @relation("SalesMarketingManagerAssignmentUser")
+  createdSalesMarketingManagerAssignments SalesMarketingManagerAssignment[] @relation("SalesMarketingManagerAssignmentCreatedBy")
+  salesMarketingManagerReports SalesMarketingManagerDailyReport[] @relation("SalesMarketingManagerReportUser")
+  createdSalesMarketingManagerReports SalesMarketingManagerDailyReport[] @relation("SalesMarketingManagerReportCreatedBy")
+  salesMarketingManagerAttachments SalesMarketingManagerAttachment[] @relation("SalesMarketingManagerAttachmentUploader")
+  salesMarketingSalesDeals SalesMarketingSalesDeal[] @relation("SalesMarketingSalesDealUser")
+  createdSalesMarketingSalesDeals SalesMarketingSalesDeal[] @relation("SalesMarketingSalesDealCreatedBy")
+  updatedSalesMarketingSalesDeals SalesMarketingSalesDeal[] @relation("SalesMarketingSalesDealUpdatedBy")
 
   @@index([role, isActive])
+  @@index([employmentStartDate])
 }
 
 model Attendance {
@@ -79,11 +350,129 @@ model Attendance {
   status    AttendanceStatus
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
+  arrivalStatus AttendanceArrivalStatus?
+  departureStatus AttendanceDepartureStatus?
+  overtimeRuleVersion AttendanceRuleVersion?
+  overtimeMorningCalculatedMinutes Int?
+  overtimeEveningCalculatedMinutes Int?
+  overtimeCalculatedMinutes Int?
+  overtimeApprovedMinutes Int?
+  overtimeStatus AttendanceOvertimeStatus?
+  systemClosedAt DateTime?
+  administrativeCheckOutAt DateTime?
+  overtimeReviewedAt DateTime?
+  overtimeReviewedByUserId String?
+  overtimeReviewerNote String?
+  overtimeWorkBrand BillingBrand?
+  overtimeWorkDescription String?
+  overtimeCanceledAt DateTime?
+  overtimeCanceledByUserId String?
+  overtimeCancellationReason CancellationReason?
+  overtimeCancellationNote String?
+  duplicateOfAttendanceId String?
+  attendancePayValue Int?
+  attendancePayValueUpdatedAt DateTime?
+  attendancePayValueUpdatedByUserId String?
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  overtimeReviewedBy User? @relation("AttendanceOvertimeReviewedBy", fields: [overtimeReviewedByUserId], references: [id], onDelete: SetNull)
+  overtimeCanceledBy User? @relation("AttendanceOvertimeCanceledBy", fields: [overtimeCanceledByUserId], references: [id], onDelete: SetNull)
+  attendancePayValueUpdatedBy User? @relation("AttendancePayValueUpdatedBy", fields: [attendancePayValueUpdatedByUserId], references: [id], onDelete: SetNull)
+  correctionRequests AttendanceCorrectionRequest[]
+  auditLogs AttendanceAuditLog[]
+  overtimeBrandAllocations OvertimeBrandAllocation[]
+  paymentReceiptItem PaymentReceiptItem?
 
   @@unique([userId, date])
   @@index([date])
   @@index([date, checkOut])
+  @@index([date, overtimeStatus])
+  @@index([userId, overtimeStatus])
+  @@index([overtimeWorkBrand, date])
+  @@index([overtimeCanceledAt])
+  @@index([userId, date, attendancePayValue])
+  @@index([systemClosedAt])
+}
+
+model OvertimeBrandAllocation {
+  id           String       @id @default(cuid())
+  attendanceId String
+  brand        BillingBrand
+  minutes      Int
+  amount       Int          @default(0)
+  note         String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  attendance   Attendance   @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+
+  @@unique([attendanceId, brand])
+  @@index([brand])
+  @@index([attendanceId])
+}
+
+model EmployeeCompensation {
+  id              String    @id @default(cuid())
+  userId          String
+  payScheme       PayScheme
+  monthlySalary   Int?
+  dailyRate       Int?
+  effectiveFrom   DateTime  @db.Date
+  effectiveUntil  DateTime? @db.Date
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            User      @relation("EmployeeCompensationUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy       User?     @relation("EmployeeCompensationCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId, effectiveFrom])
+  @@index([userId, effectiveUntil])
+  @@index([payScheme, effectiveFrom])
+}
+
+model AttendanceCorrectionRequest {
+  id                  String                  @id @default(cuid())
+  attendanceId        String
+  employeeId          String
+  requestedCheckoutAt DateTime
+  approvedCheckoutAt  DateTime?
+  requestedMinutes    Int?
+  approvedMinutes     Int?
+  calculatedMinutes   Int?
+  reason              String
+  workDescription     String?
+  additionalNote      String?
+  status              AttendanceRequestStatus @default(PENDING_REVIEW)
+  reviewedByUserId    String?
+  reviewedAt          DateTime?
+  reviewerNote        String?
+  closedBySystemAt    DateTime?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  attendance          Attendance              @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  employee            User                    @relation("AttendanceCorrectionRequester", fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewedBy          User?                   @relation("AttendanceCorrectionReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([attendanceId, status])
+  @@index([employeeId, status])
+  @@index([createdAt])
+}
+
+model AttendanceAuditLog {
+  id            String                @id @default(cuid())
+  attendanceId  String
+  actorUserId   String?
+  actorRole     UserRole?
+  source        AttendanceAuditSource
+  action        String
+  reason        String?
+  beforePayload Json?
+  afterPayload  Json?
+  createdAt     DateTime              @default(now())
+  attendance    Attendance            @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  actorUser     User?                 @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([attendanceId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([source, createdAt])
 }
 
 model StopCard {
@@ -110,6 +499,10 @@ model DailyProgress {
   pekerjaan      String
   detail         String?
   userId         String
+  source         String?
+  plannerEventId String?
+  plannerEventMirrorId String?
+  plannerEventSourceUpdatedAt DateTime?
   targetSelesai  DateTime? @db.Date
   tanggalMulai   DateTime? @db.Date
   tanggalSelesai DateTime? @db.Date
@@ -122,8 +515,11 @@ model DailyProgress {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plannerEventMirror PlannerCalendarEventMirror? @relation(fields: [plannerEventMirrorId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([plannerEventId])
+  @@index([plannerEventMirrorId])
   @@index([userId, closing, canceledAt, createdAt])
   @@index([userId, targetSelesai])
   @@index([userId, tanggalMulai])
@@ -133,6 +529,353 @@ model DailyProgress {
   @@index([createdAt])
   @@index([closing, canceledAt, createdAt])
   @@index([closing, hiddenFromDashboard, canceledAt, updatedAt])
+}
+
+model PlannerCalendarEventMirror {
+  id              String   @id @default(cuid())
+  externalId      String   @unique
+  title           String
+  brand           String?
+  brandColor      String?
+  eventDate       DateTime @db.Date
+  startTime       String?
+  endTime         String?
+  location        String?
+  preparationItems String?
+  status          String
+  opsBriefing     Boolean  @default(false)
+  opsAssignable   Boolean  @default(false)
+  isDeleted       Boolean  @default(false)
+  isCancelled     Boolean  @default(false)
+  sourceUpdatedAt DateTime
+  sourceVersion   String?
+  lastSyncedAt    DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  progressLinks   DailyProgress[]
+
+  @@index([eventDate, status, isDeleted])
+  @@index([opsBriefing, eventDate])
+  @@index([opsAssignable, eventDate])
+  @@index([lastSyncedAt])
+}
+
+model PlannerWebhookEvent {
+  id              String   @id @default(cuid())
+  eventId         String   @unique
+  externalId      String
+  eventName       String
+  sourceUpdatedAt DateTime
+  receivedAt      DateTime @default(now())
+  processedAt     DateTime?
+  status          String   @default("PROCESSED")
+  error           String?
+
+  @@index([externalId])
+  @@index([receivedAt])
+}
+
+model PlannerDailyBriefingAck {
+  id             String   @id @default(cuid())
+  userId         String
+  briefingDate   DateTime @db.Date
+  briefingType   String
+  acknowledgedAt DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, briefingDate, briefingType])
+  @@index([briefingDate, briefingType])
+}
+
+model SalesMarketingPermission {
+  id              String                       @id @default(cuid())
+  userId          String                       @unique
+  role            SalesMarketingPermissionRole @default(SALES_MARKETING_ADMIN)
+  grantedByUserId String?
+  revokedAt       DateTime?
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+  user            User                         @relation("SalesMarketingPermissionUser", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy       User?                        @relation("SalesMarketingPermissionGrantedBy", fields: [grantedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([role, revokedAt])
+  @@index([grantedByUserId])
+}
+
+model SalesMarketingProspect {
+  id                    String               @id @default(cuid())
+  ownerUserId           String
+  createdByUserId       String
+  clientName            String
+  companyName           String?
+  category              ProspectCategory
+  offeredBrand          BillingBrand?
+  contactPerson         String?
+  contactChannel        CommunicationChannel
+  contactValue          String?
+  firstContactedAt      DateTime?            @db.Date
+  nextFollowUpAt        DateTime?            @db.Date
+  status                ProspectStatus       @default(NEW)
+  estimatedProjectValue Int                  @default(0)
+  notes                 String?
+  evidenceUrl           String?
+  evidenceDriveFileId   String?
+  evidenceDriveUrl      String?
+  evidenceFileName      String?
+  evidenceMimeType      String?
+  evidenceFileSize      Int?
+  evidenceUploadedAt    DateTime?
+  deletedAt             DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  owner                 User                 @relation("SalesMarketingProspectOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  createdBy             User                 @relation("SalesMarketingProspectCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  activities            SalesMarketingActivity[]
+  transactions          SalesMarketingTransaction[]
+  managerSalesDeals     SalesMarketingSalesDeal[]
+
+  @@index([ownerUserId, status, nextFollowUpAt])
+  @@index([createdByUserId, createdAt])
+  @@index([offeredBrand, createdAt])
+  @@index([evidenceDriveFileId])
+  @@index([deletedAt])
+}
+
+model SalesMarketingActivity {
+  id              String                     @id @default(cuid())
+  userId          String
+  createdByUserId String
+  prospectId      String?
+  activityDate    DateTime                   @db.Date
+  activityTime    String?                    @db.VarChar(5)
+  brand           BillingBrand
+  activityType    MarketingActivityType
+  activityCount   Int                        @default(1)
+  responseCount   Int                        @default(0)
+  prospectCount   Int                        @default(0)
+  result          MarketingActivityResult
+  description     String
+  evidenceUrl     String?
+  evidenceDriveFileId String?
+  evidenceDriveUrl    String?
+  evidenceFileName    String?
+  evidenceMimeType    String?
+  evidenceFileSize    Int?
+  evidenceUploadedAt  DateTime?
+  reportStatus    SalesMarketingReportStatus @default(DRAFT)
+  reviewedByUserId String?
+  reviewedAt      DateTime?
+  ownerNote       String?
+  deletedAt       DateTime?
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+  user            User                       @relation("SalesMarketingActivityUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy       User                       @relation("SalesMarketingActivityCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  prospect        SalesMarketingProspect?    @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  reviewedBy      User?                      @relation("SalesMarketingActivityReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId, activityDate])
+  @@index([brand, activityDate])
+  @@index([reportStatus, activityDate])
+  @@index([prospectId])
+  @@index([evidenceDriveFileId])
+  @@index([deletedAt])
+}
+
+model SalesMarketingTransaction {
+  id                String                     @id @default(cuid())
+  userId            String
+  createdByUserId   String
+  prospectId        String?
+  transactionDate   DateTime                   @db.Date
+  clientName        String
+  companyName       String?
+  projectName       String
+  brand             BillingBrand
+  activityType      SalesActivityType
+  documentNumber    String?
+  totalProjectValue Int                        @default(0)
+  amount            Int                        @default(0)
+  paymentMethod     String?
+  status            SalesTransactionStatus
+  note              String?
+  evidenceUrl       String?
+  evidenceDriveFileId String?
+  evidenceDriveUrl    String?
+  evidenceFileName    String?
+  evidenceMimeType    String?
+  evidenceFileSize    Int?
+  evidenceUploadedAt  DateTime?
+  reportStatus      SalesMarketingReportStatus @default(DRAFT)
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  ownerNote         String?
+  deletedAt         DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  user              User                       @relation("SalesMarketingTransactionUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy         User                       @relation("SalesMarketingTransactionCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  prospect          SalesMarketingProspect?    @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  reviewedBy        User?                      @relation("SalesMarketingTransactionReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId, transactionDate])
+  @@index([brand, transactionDate])
+  @@index([status, transactionDate])
+  @@index([reportStatus, transactionDate])
+  @@index([prospectId])
+  @@index([evidenceDriveFileId])
+  @@index([deletedAt])
+}
+
+model SalesMarketingAuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  targetType  String
+  targetId    String
+  action      String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  actor       User?    @relation("SalesMarketingAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+model SalesMarketingManagerAssignment {
+  id              String       @id @default(cuid())
+  userId          String
+  brand           BillingBrand
+  displayName     String
+  activationDate  DateTime?    @db.Date
+  isActive        Boolean      @default(true)
+  createdByUserId String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  user            User         @relation("SalesMarketingManagerAssignmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy       User?        @relation("SalesMarketingManagerAssignmentCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  reports         SalesMarketingManagerDailyReport[]
+  salesDeals      SalesMarketingSalesDeal[]
+
+  @@unique([userId, brand])
+  @@index([brand, isActive])
+  @@index([activationDate])
+}
+
+model SalesMarketingManagerDailyReport {
+  id           String                            @id @default(cuid())
+  assignmentId String
+  userId       String
+  brand        BillingBrand
+  reportDate   DateTime                          @db.Date
+  status       SalesMarketingManagerReportStatus @default(DRAFT)
+  note         String?
+  scorePercent Float                             @default(0)
+  achievedCount Int                              @default(0)
+  assessedCategoryCount Int                      @default(8)
+  submittedAt  DateTime?
+  createdByUserId String
+  createdAt    DateTime                          @default(now())
+  updatedAt    DateTime                          @updatedAt
+  assignment   SalesMarketingManagerAssignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user         User                              @relation("SalesMarketingManagerReportUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy    User                              @relation("SalesMarketingManagerReportCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  details      SalesMarketingManagerDailyDetail[]
+  attachments  SalesMarketingManagerAttachment[]
+
+  @@unique([assignmentId, reportDate])
+  @@index([userId, reportDate])
+  @@index([brand, reportDate])
+  @@index([status, reportDate])
+}
+
+model SalesMarketingManagerDailyDetail {
+  id          String                           @id @default(cuid())
+  reportId    String
+  category    SalesMarketingManagerKpiCategory
+  targetCount Int
+  actualCount Int                              @default(0)
+  note        String?
+  createdAt   DateTime                         @default(now())
+  updatedAt   DateTime                         @updatedAt
+  report      SalesMarketingManagerDailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  attachments SalesMarketingManagerAttachment[]
+
+  @@unique([reportId, category])
+  @@index([category])
+}
+
+model SalesMarketingManagerAttachment {
+  id              String                                @id @default(cuid())
+  kind            SalesMarketingManagerAttachmentKind
+  status          SalesMarketingManagerAttachmentStatus @default(PENDING)
+  reportId        String?
+  detailId        String?
+  salesDealId     String?
+  uploaderUserId  String
+  managerUserId   String
+  brand           BillingBrand
+  activityDate    DateTime                              @db.Date
+  category        SalesMarketingManagerKpiCategory?
+  driveFileId     String?
+  driveUrl        String?
+  fileName        String
+  originalFileName String
+  mimeType        String
+  fileSize        Int
+  failureReason   String?
+  deletedAt       DateTime?
+  createdAt       DateTime                              @default(now())
+  updatedAt       DateTime                              @updatedAt
+  report          SalesMarketingManagerDailyReport?     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  detail          SalesMarketingManagerDailyDetail?     @relation(fields: [detailId], references: [id], onDelete: Cascade)
+  salesDeal       SalesMarketingSalesDeal?              @relation(fields: [salesDealId], references: [id], onDelete: Cascade)
+  uploader        User                                  @relation("SalesMarketingManagerAttachmentUploader", fields: [uploaderUserId], references: [id], onDelete: Restrict)
+
+  @@index([managerUserId, activityDate])
+  @@index([brand, activityDate])
+  @@index([status, createdAt])
+  @@index([driveFileId])
+  @@index([reportId])
+  @@index([salesDealId])
+}
+
+model SalesMarketingSalesDeal {
+  id                    String                              @id @default(cuid())
+  assignmentId           String
+  userId                 String
+  brand                  BillingBrand
+  dealDate               DateTime                            @db.Date
+  clientName             String
+  companyName            String?
+  jobType                String
+  contractValue          Int
+  contractNumber         String?
+  paymentStatus          SalesMarketingManagerPaymentStatus
+  amountReceived         Int                                 @default(0)
+  prospectSource         String?
+  firstApproachBy        String?
+  firstApproachDate      DateTime?                           @db.Date
+  relatedProspectId      String?
+  note                   String?
+  isComplete             Boolean                             @default(false)
+  deletedAt              DateTime?
+  createdByUserId        String
+  updatedByUserId        String?
+  createdAt              DateTime                            @default(now())
+  updatedAt              DateTime                            @updatedAt
+  assignment             SalesMarketingManagerAssignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user                   User                                @relation("SalesMarketingSalesDealUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy              User                                @relation("SalesMarketingSalesDealCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy              User?                               @relation("SalesMarketingSalesDealUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  relatedProspect        SalesMarketingProspect?             @relation(fields: [relatedProspectId], references: [id], onDelete: SetNull)
+  attachments            SalesMarketingManagerAttachment[]
+
+  @@index([userId, dealDate])
+  @@index([brand, dealDate])
+  @@index([paymentStatus, dealDate])
+  @@index([relatedProspectId])
+  @@index([deletedAt])
 }
 
 model KpiMonthly {
@@ -199,6 +942,136 @@ model EmployeeAddon {
   @@index([addonDate])
   @@index([addonDate, createdAt])
   @@index([userId, addonDate])
+}
+
+model BillingSubmission {
+  id                  String                 @id @default(cuid())
+  submissionKey       String                 @unique
+  userId              String
+  billingType         BillingSubmissionType
+  transactionDate     DateTime               @db.Date
+  reimbursementAmount Int?
+  addonWorkType       AddonWorkType?
+  addonQuantity       Int?
+  addonUnitRate       Int?
+  addonTotal          Int?
+  brand               BillingBrand
+  description         String
+  telegramStatus      TelegramDeliveryStatus @default(PENDING)
+  telegramSentAt      DateTime?
+  telegramError       String?
+  status              BillingSubmissionStatus @default(ACTIVE)
+  canceledAt          DateTime?
+  canceledByUserId    String?
+  cancellationReason  CancellationReason?
+  cancellationNote    String?
+  duplicateOfSubmissionId String?
+  cancellationTelegramStatus TelegramDeliveryStatus?
+  cancellationTelegramSentAt DateTime?
+  cancellationTelegramError  String?
+  isPaid              Boolean                @default(false)
+  paidAt              DateTime?
+  paidByUserId        String?
+  hiddenFromOwner     Boolean                @default(false)
+  hiddenFromOwnerAt   DateTime?
+  hiddenFromEmployee  Boolean                @default(false)
+  hiddenFromEmployeeAt DateTime?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  user                User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paidByUser          User?                  @relation("BillingSubmissionPaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull)
+  canceledBy          User?                  @relation("BillingSubmissionCanceledBy", fields: [canceledByUserId], references: [id], onDelete: SetNull)
+  auditLogs           BillingSubmissionAuditLog[]
+  paymentReceiptItem  PaymentReceiptItem?
+
+  @@index([userId, createdAt])
+  @@index([billingType, transactionDate])
+  @@index([brand, transactionDate])
+  @@index([telegramStatus, createdAt])
+  @@index([status, transactionDate])
+  @@index([canceledAt])
+  @@index([isPaid, transactionDate])
+  @@index([hiddenFromOwner, transactionDate])
+  @@index([hiddenFromEmployee, createdAt])
+}
+
+model BillingSubmissionAuditLog {
+  id                  String                @id @default(cuid())
+  billingSubmissionId String
+  actorUserId         String?
+  actorRole           UserRole?
+  action              String
+  reason              String?
+  beforePayload       Json?
+  afterPayload        Json?
+  createdAt           DateTime              @default(now())
+  billingSubmission   BillingSubmission     @relation(fields: [billingSubmissionId], references: [id], onDelete: Cascade)
+  actorUser           User?                 @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([billingSubmissionId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+model PaymentReceipt {
+  id                     String               @id @default(cuid())
+  receiptNumber          String               @unique
+  employeeId             String
+  employeeSnapshot       Json
+  periodStart            DateTime             @db.Date
+  periodEnd              DateTime             @db.Date
+  transferDate           DateTime             @db.Date
+  paymentMethod          String
+  referenceNumber        String?
+  note                   String?
+  reimbursementSubtotal  Int                  @default(0)
+  addonSubtotal          Int                  @default(0)
+  overtimeApprovedMinutes Int                 @default(0)
+  overtimeHourlyRate     Int                  @default(10500)
+  overtimeSubtotal       Int                  @default(0)
+  totalTransfer          Int                  @default(0)
+  status                 PaymentReceiptStatus @default(PAID)
+  confirmedByUserId      String
+  confirmedAt            DateTime             @default(now())
+  voidedByUserId         String?
+  voidedAt               DateTime?
+  voidReason             String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  employee               User                 @relation("PaymentReceiptEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  confirmedBy            User                 @relation("PaymentReceiptConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  voidedBy               User?                @relation("PaymentReceiptVoidedBy", fields: [voidedByUserId], references: [id], onDelete: SetNull)
+  items                  PaymentReceiptItem[]
+
+  @@index([employeeId, periodStart, periodEnd])
+  @@index([status, transferDate])
+  @@index([confirmedAt])
+}
+
+model PaymentReceiptItem {
+  id                  String                 @id @default(cuid())
+  receiptId           String
+  itemType            PaymentReceiptItemType
+  billingSubmissionId String?
+  attendanceId        String?
+  itemDate            DateTime               @db.Date
+  title               String
+  brand               String?
+  description         String?
+  quantity            Int?
+  unitRate            Int?
+  amount              Int                    @default(0)
+  overtimeMinutes     Int?
+  snapshot            Json
+  createdAt           DateTime               @default(now())
+  receipt             PaymentReceipt         @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  billingSubmission   BillingSubmission?     @relation(fields: [billingSubmissionId], references: [id], onDelete: Restrict)
+  attendance          Attendance?            @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+
+  @@unique([billingSubmissionId])
+  @@unique([attendanceId])
+  @@index([receiptId, itemType])
+  @@index([itemDate])
 }
 
 model WorkdayOverride {

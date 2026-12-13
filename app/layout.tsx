@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Mono, Plus_Jakarta_Sans, Poppins } from "next/font/google";
 
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
 import { PwaRegister } from "@/components/pwa-register";
@@ -23,6 +23,13 @@ const fontMono = IBM_Plex_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
   weight: ["400", "500"],
+});
+
+const fontHumanDesign = Poppins({
+  style: ["italic"],
+  subsets: ["latin"],
+  variable: "--font-human-design",
+  weight: ["300"],
 });
 
 export const metadata: Metadata = {
@@ -74,7 +81,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      className={`${fontSans.variable} ${fontSerif.variable} ${fontMono.variable}`}
+      className={`${fontSans.variable} ${fontSerif.variable} ${fontMono.variable} ${fontHumanDesign.variable}`}
       lang="id"
     >
       <body className="bg-background text-foreground antialiased">

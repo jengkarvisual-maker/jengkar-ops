@@ -320,12 +320,41 @@ export async function isKpiMonthLocked(year: number, month: number) {
   return Boolean(existingLock);
 }
 
+export function isUserActiveForKpiMonth(
+  user: { employmentStartDate?: Date | null },
+  year: number,
+  month: number,
+) {
+  const { end } = getMonthBounds(year, month);
+
+  return !user.employmentStartDate || user.employmentStartDate.getTime() < end.getTime();
+}
+
 export async function syncUserMonthlyKpi(userId: string, year: number, month: number) {
   if (await isKpiMonthLocked(year, month)) {
     return;
   }
 
   const { start, end } = getMonthBounds(year, month);
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      employmentStartDate: true,
+    },
+  });
+
+  if (!user || !isUserActiveForKpiMonth(user, year, month)) {
+    await prisma.kpiMonthly.deleteMany({
+      where: {
+        userId,
+        year,
+        month,
+      },
+    });
+    await syncUserYearlyKpi(userId, year);
+    return;
+  }
 
   const attendanceRows = await prisma.attendance.findMany({
     where: {
@@ -437,8 +466,19 @@ export async function syncUserKpisForDates(userId: string, dates: Array<Date | n
 
 export async function syncAllKpisForMonth(year: number, month: number) {
   const activeKaryawanWhere = await buildActiveKaryawanWhere();
+  const { end } = getMonthBounds(year, month);
   const users = await prisma.user.findMany({
-    where: activeKaryawanWhere,
+    where: {
+      AND: [
+        activeKaryawanWhere,
+        {
+          OR: [
+            { employmentStartDate: null },
+            { employmentStartDate: { lt: end } },
+          ],
+        },
+      ],
+    },
     select: {
       id: true,
     },

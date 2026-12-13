@@ -1,4 +1,4 @@
-import { UserRole } from "@prisma/client";
+import { EmployeePersonalityType, UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -12,6 +12,8 @@ export type AuthenticatedUser = {
   email: string;
   role: UserRole;
   isActive: boolean;
+  employeeQuote: string | null;
+  employeePersonalityType: EmployeePersonalityType | null;
 };
 
 export const getAuthState = cache(async () => {
@@ -67,6 +69,10 @@ export async function requireAuthenticatedUser() {
 
 export function canManageProgress(role: UserRole) {
   return role === UserRole.OWNER || role === UserRole.ADMIN;
+}
+
+export function canManageWorklist(role: UserRole) {
+  return role === UserRole.OWNER || role === UserRole.ADMIN || role === UserRole.WORKLIST_ADMIN;
 }
 
 export function canManageFinance(role: UserRole) {

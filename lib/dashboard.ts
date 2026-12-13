@@ -1,17 +1,37 @@
-import { AttendanceStatus, UserRole } from "@prisma/client";
+import { AttendanceStatus, PayScheme, UserRole } from "@prisma/client";
 
+import {
+  canRequestMissingCheckoutCorrection,
+  formatAttendanceRuleDate,
+  getAttendanceRuleConfig,
+  getCorrectionDeadlineForAttendance,
+} from "@/lib/attendance-v2";
+import {
+  getAttendanceReviewSummary,
+  getAttendanceVerificationRows,
+  getEmployeeAttendanceCorrectionRequests,
+} from "@/lib/attendance-review";
 import { EXCLUDED_OPERATIONAL_EMAILS } from "@/lib/constants";
+import { getMonthlyEarningSummary } from "@/lib/compensation";
+import { resolveMonitoringPeriod } from "@/lib/monitoring-period";
 import { prisma } from "@/lib/prisma";
 import { buildActiveKaryawanWhere } from "@/lib/user-archiving";
 import { getOwnerSlipGajiData } from "@/lib/slip-gaji";
+import { getPlannerCalendarItems } from "@/lib/planner-sync";
+import {
+  getSalesMarketingEmployeeData,
+  getSalesMarketingOwnerData,
+} from "@/lib/sales-marketing";
 import {
   buildRecentMonthOptions,
   getMonthlyAddonSummary,
   getMonthlyOvertimeSummary,
+  getPeriodOvertimeSummary,
 } from "@/lib/work-tracking";
 import {
   addDays,
   calculateIndividualBonus,
+  formatDateInput,
   formatMonthYear,
   getAppDateParts,
   getKpiNarrative,
@@ -29,10 +49,13 @@ import {
 import type {
   AdminDashboardData,
   AttendanceItem,
+  AttendanceCorrectionRequestItem,
+  AttendanceVerificationItem,
   BonusSimulationItem,
   DashboardMonthOption,
   EmployeeDashboardData,
   EmployeeStopCardItem,
+  KpiTrendSeriesItem,
   LockedKpiSelection,
   LockedKpiMonthItem,
   MonthlyKpiItem,
@@ -50,6 +73,25 @@ const attendanceRowSelect = {
   status: true,
   checkIn: true,
   checkOut: true,
+  administrativeCheckOutAt: true,
+  arrivalStatus: true,
+  departureStatus: true,
+  overtimeRuleVersion: true,
+  overtimeMorningCalculatedMinutes: true,
+  overtimeEveningCalculatedMinutes: true,
+  overtimeCalculatedMinutes: true,
+  overtimeApprovedMinutes: true,
+  overtimeStatus: true,
+  systemClosedAt: true,
+  overtimeReviewedAt: true,
+  overtimeReviewerNote: true,
+  attendancePayValue: true,
+  attendancePayValueUpdatedAt: true,
+  overtimeReviewedBy: {
+    select: {
+      name: true,
+    },
+  },
   user: {
     select: {
       name: true,
@@ -78,6 +120,44 @@ const progressRowSelect = {
     },
   },
 } as const;
+
+const dailyWorklistWhere = (todayStart: Date, userId?: string) => ({
+  ...(userId ? { userId } : {}),
+  closing: false,
+  canceledAt: null,
+  isDone: false,
+  OR: [
+    {
+      tanggalMulai: null,
+    },
+    {
+      tanggalMulai: {
+        lte: todayStart,
+      },
+    },
+  ],
+});
+
+async function getDailyBriefingAcked(input: {
+  userId: string;
+  briefingDate: Date;
+  briefingType: string;
+}) {
+  const ack = await prisma.plannerDailyBriefingAck.findUnique({
+    where: {
+      userId_briefingDate_briefingType: {
+        userId: input.userId,
+        briefingDate: input.briefingDate,
+        briefingType: input.briefingType,
+      },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  return Boolean(ack);
+}
 
 const monthlyKpiRowSelect = {
   id: true,
@@ -123,6 +203,24 @@ function mapAttendanceRows(
     status: AttendanceStatus;
     checkIn: Date | null;
     checkOut: Date | null;
+    administrativeCheckOutAt: Date | null;
+    arrivalStatus: AttendanceItem["arrivalStatus"];
+    departureStatus: AttendanceItem["departureStatus"];
+    overtimeRuleVersion: AttendanceItem["overtimeRuleVersion"];
+    overtimeMorningCalculatedMinutes: number | null;
+    overtimeEveningCalculatedMinutes: number | null;
+    overtimeCalculatedMinutes: number | null;
+    overtimeApprovedMinutes: number | null;
+    overtimeStatus: AttendanceItem["overtimeStatus"];
+    systemClosedAt: Date | null;
+    overtimeReviewedAt: Date | null;
+    overtimeReviewerNote: string | null;
+    attendancePayValue: number | null;
+    attendancePayValueUpdatedAt: Date | null;
+    payScheme?: PayScheme | null;
+    overtimeReviewedBy: {
+      name: string;
+    } | null;
     user: {
       name: string;
       email: string;
@@ -146,6 +244,192 @@ function mapAttendanceRows(
           ),
     checkIn: row.checkIn,
     checkOut: row.checkOut,
+    administrativeCheckOutAt: row.administrativeCheckOutAt,
+    arrivalStatus: row.arrivalStatus,
+    departureStatus: row.departureStatus,
+    overtimeRuleVersion: row.overtimeRuleVersion,
+    overtimeMorningCalculatedMinutes: row.overtimeMorningCalculatedMinutes,
+    overtimeEveningCalculatedMinutes: row.overtimeEveningCalculatedMinutes,
+    overtimeCalculatedMinutes: row.overtimeCalculatedMinutes,
+    overtimeApprovedMinutes: row.overtimeApprovedMinutes,
+    overtimeStatus: row.overtimeStatus,
+    systemClosedAt: row.systemClosedAt,
+    overtimeReviewedAt: row.overtimeReviewedAt,
+    overtimeReviewerName: row.overtimeReviewedBy?.name ?? null,
+    overtimeReviewerNote: row.overtimeReviewerNote,
+    attendancePayValue: row.attendancePayValue,
+    attendancePayValueUpdatedAt: row.attendancePayValueUpdatedAt,
+    hasAttendanceRecord: true,
+    payScheme: row.payScheme ?? null,
+    canRequestCorrection:
+      row.checkIn !== null &&
+      row.checkOut === null &&
+      row.systemClosedAt !== null &&
+      canRequestMissingCheckoutCorrection(row.date),
+    correctionDeadlineAt: row.checkIn ? getCorrectionDeadlineForAttendance(row.date) : null,
+  }));
+}
+
+function mapOwnerAttendanceOverviewRows(
+  employees: Array<{
+    id: string;
+    name: string;
+    email: string;
+    compensationRecords: Array<{
+      payScheme: PayScheme;
+    }>;
+  }>,
+  attendanceRows: Array<{
+    id: string;
+    userId: string;
+    date: Date;
+    status: AttendanceStatus;
+    checkIn: Date | null;
+    checkOut: Date | null;
+    administrativeCheckOutAt: Date | null;
+    arrivalStatus: AttendanceItem["arrivalStatus"];
+    departureStatus: AttendanceItem["departureStatus"];
+    overtimeRuleVersion: AttendanceItem["overtimeRuleVersion"];
+    overtimeMorningCalculatedMinutes: number | null;
+    overtimeEveningCalculatedMinutes: number | null;
+    overtimeCalculatedMinutes: number | null;
+    overtimeApprovedMinutes: number | null;
+    overtimeStatus: AttendanceItem["overtimeStatus"];
+    systemClosedAt: Date | null;
+    overtimeReviewedAt: Date | null;
+    overtimeReviewerNote: string | null;
+    attendancePayValue: number | null;
+    attendancePayValueUpdatedAt: Date | null;
+    overtimeReviewedBy: {
+      name: string;
+    } | null;
+    user: {
+      name: string;
+      email: string;
+    };
+  }>,
+  date: Date,
+  overrideMap: Map<string, WorkdayOverrideRow> = new Map(),
+): AttendanceItem[] {
+  const attendanceByUserId = new Map(attendanceRows.map((row) => [row.userId, row]));
+
+  return employees.map((employee) => {
+    const payScheme = employee.compensationRecords[0]?.payScheme ?? null;
+    const attendance = attendanceByUserId.get(employee.id);
+
+    if (attendance) {
+      return mapAttendanceRows(
+        [
+          {
+            ...attendance,
+            payScheme,
+          },
+        ],
+        overrideMap,
+      )[0];
+    }
+
+    return {
+      id: `missing-${employee.id}-${date.toISOString().slice(0, 10)}`,
+      userId: employee.id,
+      name: employee.name,
+      email: employee.email,
+      date,
+      status: null,
+      checkIn: null,
+      checkOut: null,
+      administrativeCheckOutAt: null,
+      arrivalStatus: null,
+      departureStatus: null,
+      overtimeRuleVersion: null,
+      overtimeMorningCalculatedMinutes: null,
+      overtimeEveningCalculatedMinutes: null,
+      overtimeCalculatedMinutes: null,
+      overtimeApprovedMinutes: null,
+      overtimeStatus: null,
+      systemClosedAt: null,
+      overtimeReviewedAt: null,
+      overtimeReviewerName: null,
+      overtimeReviewerNote: null,
+      attendancePayValue: null,
+      attendancePayValueUpdatedAt: null,
+      hasAttendanceRecord: false,
+      payScheme,
+      canRequestCorrection: false,
+      correctionDeadlineAt: null,
+    };
+  });
+}
+
+function mapAttendanceCorrectionRequests(
+  rows: Awaited<ReturnType<typeof getEmployeeAttendanceCorrectionRequests>>,
+): AttendanceCorrectionRequestItem[] {
+  return rows.map((row) => ({
+    id: row.id,
+    attendanceId: row.attendanceId,
+    attendanceDate: row.attendance.date,
+    checkIn: row.attendance.checkIn,
+    checkOut: row.attendance.checkOut,
+    requestedCheckoutAt: row.requestedCheckoutAt,
+    approvedCheckoutAt: row.approvedCheckoutAt,
+    requestedMinutes: row.requestedMinutes,
+    approvedMinutes: row.approvedMinutes,
+    calculatedMinutes: row.calculatedMinutes,
+    reason: row.reason,
+    workDescription: row.workDescription,
+    additionalNote: row.additionalNote,
+    status: row.status,
+    reviewerNote: row.reviewerNote,
+    reviewedAt: row.reviewedAt,
+    createdAt: row.createdAt,
+  }));
+}
+
+function mapAttendanceVerificationRows(
+  rows: Awaited<ReturnType<typeof getAttendanceVerificationRows>>,
+): AttendanceVerificationItem[] {
+  return rows.map((row) => ({
+    attendanceId: row.attendanceId,
+    userId: row.userId,
+    name: row.name,
+    email: row.email,
+    date: row.date,
+    checkIn: row.checkIn,
+    checkOut: row.checkOut,
+    administrativeCheckOutAt: row.administrativeCheckOutAt,
+    arrivalStatus: row.arrivalStatus as AttendanceVerificationItem["arrivalStatus"],
+    departureStatus: row.departureStatus as AttendanceVerificationItem["departureStatus"],
+    overtimeStatus: row.overtimeStatus,
+    overtimeMorningCalculatedMinutes: row.overtimeMorningCalculatedMinutes,
+    overtimeEveningCalculatedMinutes: row.overtimeEveningCalculatedMinutes,
+    overtimeCalculatedMinutes: row.overtimeCalculatedMinutes,
+    overtimeApprovedMinutes: row.overtimeApprovedMinutes,
+    overtimeWorkBrand: row.overtimeWorkBrand,
+    overtimeWorkDescription: row.overtimeWorkDescription,
+    overtimeCanceledAt: row.overtimeCanceledAt,
+    overtimeCancellationReason: row.overtimeCancellationReason,
+    overtimeCancellationNote: row.overtimeCancellationNote,
+    latestRequest: row.latestRequest
+      ? {
+          id: row.latestRequest.id,
+          attendanceId: row.attendanceId,
+          attendanceDate: row.date,
+          checkIn: row.checkIn,
+          checkOut: row.checkOut,
+          requestedCheckoutAt: row.latestRequest.requestedCheckoutAt,
+          approvedCheckoutAt: row.latestRequest.approvedCheckoutAt,
+          requestedMinutes: row.latestRequest.requestedMinutes,
+          approvedMinutes: row.latestRequest.approvedMinutes,
+          calculatedMinutes: row.latestRequest.calculatedMinutes,
+          reason: row.latestRequest.reason,
+          workDescription: row.latestRequest.workDescription,
+          additionalNote: row.latestRequest.additionalNote,
+          status: row.latestRequest.status,
+          reviewerNote: row.latestRequest.reviewerNote,
+          reviewedAt: row.latestRequest.reviewedAt,
+          createdAt: row.latestRequest.reviewedAt ?? row.latestRequest.requestedCheckoutAt,
+        }
+      : null,
   }));
 }
 
@@ -382,7 +666,7 @@ function summarizeAttendance(attendanceRows: AttendanceItem[]) {
         summary.onTime += 1;
       } else if (row.status === AttendanceStatus.LATE) {
         summary.late += 1;
-      } else {
+      } else if (row.status === AttendanceStatus.OFF) {
         summary.off += 1;
       }
 
@@ -408,6 +692,7 @@ async function getAssignableUsers() {
       name: true,
       email: true,
       role: true,
+      employmentStartDate: true,
     },
   });
 }
@@ -424,7 +709,18 @@ function createEmptyOwnerDashboardData(
     activeTab,
     teamSize: 0,
     teamUsers: [],
+    plannerCalendarItems: [],
+    todayWorklist: [],
+    dailyBriefingAcked: true,
+    attendanceRuleV2Enabled: getAttendanceRuleConfig().ruleV2Enabled,
+    attendanceRuleV2PayrollEnabled: getAttendanceRuleConfig().payrollV2Enabled,
+    attendanceRuleEffectiveDate: getAttendanceRuleConfig().effectiveDate
+      ? formatAttendanceRuleDate(getAttendanceRuleConfig().effectiveDate!)
+      : null,
+    attendanceCorrectionDeadlineLabel: getAttendanceRuleConfig().correctionDeadlineLabel,
     kpiMonthOptions: [],
+    kpiTrendMonths: [],
+    kpiTrendSeries: [],
     selectedKpiMonth: null,
     monthlyKpiPeriodLabel: formatMonthYear(currentMonth, currentYear),
     monthlyKpiIsFinal: false,
@@ -455,14 +751,42 @@ function createEmptyOwnerDashboardData(
     simulationPeriodLabel: "Belum ada periode KPI",
     simulationRows: [],
     activeFinanceYear: currentYear,
-    monitoringMonthOptions: [],
-    selectedMonitoringMonthKey: "",
-    selectedMonitoringMonthLabel: "",
-    selectedMonitoringTotalLabel: "Total bulan ini",
+    monitoringPeriodPreset: "this-week",
+    selectedMonitoringStartDate: "",
+    selectedMonitoringEndDate: "",
+    selectedMonitoringPeriodLabel: "",
+    selectedMonitoringPeriodIsValid: true,
+    selectedMonitoringPeriodError: null,
+    selectedMonitoringTotalLabel: "Total periode",
     selectedMonitoringUserId: "",
     selectedMonitoringUserName: null,
     overtimeRows: [],
     overtimeMonthlyTotalHours: 0,
+    periodPaymentSummary: {
+      employeeName: null,
+      periodLabel: "",
+      reimbursementUnpaidTotal: 0,
+      reimbursementItemCount: 0,
+      addonUnpaidTotal: 0,
+      addonItemCount: 0,
+      approvedOvertimeMinutes: 0,
+      overtimeItemCount: 0,
+      overtimeAmount: 0,
+      transferTotal: 0,
+      statusLabel: "Belum bisa diproses",
+      canCreateReceipt: false,
+      disabledReason: "Pilih satu karyawan dan periode yang valid.",
+    },
+    attendanceReviewSummary: {
+      missingCheckoutCount: 0,
+      correctionRequestCount: 0,
+      pendingReviewCount: 0,
+      approvedCount: 0,
+      rejectedCount: 0,
+      approvedMinutesTotal: 0,
+    },
+    attendanceVerificationRows: [],
+    overtimeShadowRows: [],
     addonRows: [],
     addonMonthlyTotalQuantity: 0,
     slipGaji: {
@@ -477,30 +801,93 @@ function createEmptyOwnerDashboardData(
         checkoutAfterFive: 0,
       },
       overtimeTotalHours: 0,
-      addonItems: [],
-      addonTotalQuantity: 0,
       monthlyKpi: null,
       averageKpi: null,
       bonusKpi: 0,
       bonusKpiAvailable: false,
       bonusKpiMessage: null,
       financeBonusPool: 0,
+      earningSummary: null,
     },
     finance: null,
+    salesMarketing: {
+      canAccess: true,
+      driveFolderUrl: "https://drive.google.com/",
+      managerKpi: {
+        activationDate: "2026-09-01",
+        assignments: [],
+        canManage: false,
+        isOperationalManager: false,
+        isOwner: true,
+        reports: [],
+        salesDeals: [],
+        selectedMonth: 1,
+        selectedYear: 2026,
+        ownerRows: [],
+        summary: {
+          averageMarketingKpi: 0,
+          completeTargetManagers: 0,
+          totalApproaching: 0,
+          totalFollowUp: 0,
+          dealCount: 0,
+          totalContractValue: 0,
+          totalAmountReceived: 0,
+          totalReceivable: 0,
+          conversionRate: 0,
+        },
+      },
+      periodStart: "",
+      periodEnd: "",
+      activities: [],
+      prospects: [],
+      transactions: [],
+      permissions: [],
+      employees: [],
+      followUps: [],
+      selectedUserId: null,
+      selectedMonth: 1,
+      selectedYear: 2026,
+      monthLabel: "",
+      availableYears: [],
+      charts: {
+        marketing: [],
+        sales: [],
+        teamContribution: [],
+      },
+      summary: {
+        activeTeam: 0,
+        marketingActivities: 0,
+        prospects: 0,
+        followUps: 0,
+        transactions: 0,
+        submittedReports: 0,
+        revenue: 0,
+        conversionRate: 0,
+        pipeline: 0,
+        receivedRevenue: 0,
+      },
+    },
   };
 }
 
 async function buildOwnerDashboardData(input?: {
+  currentUserId?: string;
   kpiMonthKey?: string;
   slipMonthKey?: string;
   slipUserId?: string;
   tab?: OwnerDashboardTab;
   lockedMonthKey?: string;
   monitoringMonthKey?: string;
+  monitoringPeriodPreset?: string;
+  monitoringStartDate?: string;
+  monitoringEndDate?: string;
   monitoringUserId?: string;
   simulationAmount?: string;
   simulationEndMonthKey?: string;
   simulationStartMonthKey?: string;
+  salesMarketingUserId?: string;
+  salesMarketingMonth?: string;
+  salesMarketingYear?: string;
 }): Promise<OwnerDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
@@ -511,17 +898,54 @@ async function buildOwnerDashboardData(input?: {
 
   if (activeTab === "daily") {
     const [
-      teamSize,
+      activeEmployees,
       teamUsers,
       attendanceRows,
       progressRows,
+      todayWorklistRows,
+      dailyBriefingAcked,
       completedProgressRows,
       completedProgressCount,
       openProgressCount,
       stopCardRows,
       finance,
+      plannerCalendarItems,
     ] = await Promise.all([
-      prisma.user.count(),
+      prisma.user.findMany({
+        where: await buildActiveKaryawanWhere(),
+        orderBy: {
+          name: "asc",
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          compensationRecords: {
+            where: {
+              effectiveFrom: {
+                lte: todayStart,
+              },
+              OR: [
+                {
+                  effectiveUntil: null,
+                },
+                {
+                  effectiveUntil: {
+                    gte: todayStart,
+                  },
+                },
+              ],
+            },
+            orderBy: {
+              effectiveFrom: "desc",
+            },
+            take: 1,
+            select: {
+              payScheme: true,
+            },
+          },
+        },
+      }),
       getAssignableUsers(),
       prisma.attendance.findMany({
         where: {
@@ -545,6 +969,18 @@ async function buildOwnerDashboardData(input?: {
           createdAt: "desc",
         },
       }),
+      prisma.dailyProgress.findMany({
+        where: dailyWorklistWhere(todayStart),
+        select: progressRowSelect,
+        orderBy: [{ targetSelesai: "asc" }, { createdAt: "desc" }],
+      }),
+      input?.currentUserId
+        ? getDailyBriefingAcked({
+            userId: input.currentUserId,
+            briefingDate: todayStart,
+            briefingType: "team-worklist",
+          })
+        : Promise.resolve(true),
       prisma.dailyProgress.findMany({
         where: {
           closing: true,
@@ -590,17 +1026,26 @@ async function buildOwnerDashboardData(input?: {
           bonusPool: true,
         },
       }),
+      getPlannerCalendarItems(),
     ]);
 
     const attendanceOverrideMap = await getWorkdayOverrideMapForDates(
-      attendanceRows.map((row) => row.date),
+      [todayStart, ...attendanceRows.map((row) => row.date)],
     );
-    const attendanceToday = mapAttendanceRows(attendanceRows, attendanceOverrideMap);
+    const attendanceToday = mapOwnerAttendanceOverviewRows(
+      activeEmployees,
+      attendanceRows,
+      todayStart,
+      attendanceOverrideMap,
+    );
 
     return {
       ...baseData,
-      teamSize,
+      teamSize: activeEmployees.length,
       teamUsers,
+      plannerCalendarItems,
+      todayWorklist: mapProgressRows(todayWorklistRows),
+      dailyBriefingAcked,
       attendanceToday,
       attendanceSummary: summarizeAttendance(attendanceToday),
       recentProgress: mapProgressRows(progressRows),
@@ -620,42 +1065,73 @@ async function buildOwnerDashboardData(input?: {
   }
 
   if (activeTab === "addon") {
-    const teamUsers = await getAssignableUsers();
-    const monitoringMonthOptions = buildRecentMonthOptions(12, now);
-    const selectedMonitoringMonth =
-      findMonthOption(monitoringMonthOptions, input?.monitoringMonthKey) ??
-      monitoringMonthOptions[0];
+    const allTeamUsers = await getAssignableUsers();
+    const fallbackMonitoringDate = formatDateInput(now);
+    const hasMonitoringInput = Boolean(
+      input?.monitoringPeriodPreset ||
+      input?.monitoringStartDate ||
+      input?.monitoringEndDate,
+    );
+    const selectedMonitoringPeriod = resolveMonitoringPeriod({
+      preset: hasMonitoringInput ? input?.monitoringPeriodPreset : "custom",
+      startDate: input?.monitoringStartDate ?? (hasMonitoringInput ? undefined : fallbackMonitoringDate),
+      endDate: input?.monitoringEndDate ?? (hasMonitoringInput ? undefined : fallbackMonitoringDate),
+      anchor: now,
+    });
+    const teamUsers = allTeamUsers.filter(
+      (teamUser) =>
+        !teamUser.employmentStartDate ||
+        teamUser.employmentStartDate.getTime() < selectedMonitoringPeriod.endDate.getTime(),
+    );
+    const { month: periodMonth, year: periodYear } = getAppDateParts(selectedMonitoringPeriod.startDate);
     const selectedMonitoringUser =
       input?.monitoringUserId && teamUsers.some((teamUser) => teamUser.id === input.monitoringUserId)
         ? teamUsers.find((teamUser) => teamUser.id === input.monitoringUserId) ?? null
         : null;
-    const [overtimeSummary, addonSummary] = await Promise.all([
-      getMonthlyOvertimeSummary({
-        year: selectedMonitoringMonth.year,
-        month: selectedMonitoringMonth.month,
+    const [overtimeSummary, addonSummary, attendanceReviewSummary, attendanceVerificationRows] = await Promise.all([
+      getPeriodOvertimeSummary({
+        startDate: selectedMonitoringPeriod.startDate,
+        endDate: selectedMonitoringPeriod.endDate,
         userId: selectedMonitoringUser?.id,
       }),
       getMonthlyAddonSummary({
-        year: selectedMonitoringMonth.year,
-        month: selectedMonitoringMonth.month,
+        year: periodYear,
+        month: periodMonth,
         userId: selectedMonitoringUser?.id,
+      }),
+      getAttendanceReviewSummary({
+        year: periodYear,
+        month: periodMonth,
+        startDate: selectedMonitoringPeriod.startDate,
+        endDate: selectedMonitoringPeriod.endDate,
+        userId: selectedMonitoringUser?.id,
+      }),
+      getAttendanceVerificationRows({
+        year: periodYear,
+        month: periodMonth,
+        startDate: selectedMonitoringPeriod.startDate,
+        endDate: selectedMonitoringPeriod.endDate,
+        userId: selectedMonitoringUser?.id,
+        limit: 24,
       }),
     ]);
 
     return {
       ...baseData,
       teamUsers,
-      monitoringMonthOptions,
-      selectedMonitoringMonthKey: selectedMonitoringMonth.key,
-      selectedMonitoringMonthLabel: selectedMonitoringMonth.label,
-      selectedMonitoringTotalLabel:
-        selectedMonitoringMonth.year === currentYear && selectedMonitoringMonth.month === currentMonth
-          ? "Total bulan ini"
-          : "Total periode ini",
+      monitoringPeriodPreset: selectedMonitoringPeriod.preset,
+      selectedMonitoringStartDate: selectedMonitoringPeriod.startDateInput,
+      selectedMonitoringEndDate: selectedMonitoringPeriod.endDateInput,
+      selectedMonitoringPeriodLabel: selectedMonitoringPeriod.label,
+      selectedMonitoringPeriodIsValid: selectedMonitoringPeriod.isValid,
+      selectedMonitoringPeriodError: selectedMonitoringPeriod.errorMessage,
+      selectedMonitoringTotalLabel: "Total tanggal",
       selectedMonitoringUserId: selectedMonitoringUser?.id ?? "",
       selectedMonitoringUserName: selectedMonitoringUser?.name ?? null,
       overtimeRows: overtimeSummary.rows,
       overtimeMonthlyTotalHours: overtimeSummary.totalHours,
+      attendanceReviewSummary,
+      attendanceVerificationRows: mapAttendanceVerificationRows(attendanceVerificationRows),
       addonRows: addonSummary.rows,
       addonMonthlyTotalQuantity: addonSummary.totalQuantity,
     };
@@ -760,6 +1236,7 @@ async function buildOwnerDashboardData(input?: {
     findMonthOption(kpiMonthOptions, buildMonthKey(currentYear, currentMonth)) ??
     kpiMonthOptions[0] ??
     null;
+  const kpiTrendMonths = [...kpiMonthOptions].slice(0, 12).reverse();
   const selectedKpiMonth = findMonthOption(kpiMonthOptions, input?.kpiMonthKey) ?? defaultKpiMonth;
   const monthlyRows = selectedKpiMonth
       ? await prisma.kpiMonthly.findMany({
@@ -775,8 +1252,60 @@ async function buildOwnerDashboardData(input?: {
           take: 12,
         })
     : [];
+  const trendRows = kpiTrendMonths.length
+    ? await prisma.kpiMonthly.findMany({
+        where: {
+          OR: kpiTrendMonths.map((monthOption) => ({
+            year: monthOption.year,
+            month: monthOption.month,
+          })),
+          user: await buildActiveKaryawanWhere(),
+        },
+        select: monthlyKpiRowSelect,
+      })
+    : [];
 
   const monthlyKpis = sortMonthlyKpisAlphabetically(mapMonthlyKpis(monthlyRows));
+  const mappedTrendRows = mapMonthlyKpis(trendRows);
+  const kpiTrendSeries = teamUsers
+    .map<KpiTrendSeriesItem>((user) => {
+      const userRows = mappedTrendRows.filter((row) => row.userId === user.id);
+      const points = kpiTrendMonths.map((monthOption) => {
+        const existing = userRows.find(
+          (row) => row.year === monthOption.year && row.month === monthOption.month,
+        );
+
+        return {
+          monthKey: monthOption.key,
+          label: monthOption.label,
+          scoreKinerja: existing?.scoreKinerja ?? null,
+          scoreDisiplin: existing?.scoreDisiplin ?? null,
+          totalScore: existing?.totalScore ?? null,
+        };
+      });
+      const latestScore =
+        [...points]
+          .reverse()
+          .find((point) => point.totalScore !== null)?.totalScore ?? null;
+
+      return {
+        userId: user.id,
+        name: user.name,
+        latestScore,
+        points,
+      };
+    })
+    .filter((row) => row.points.some((point) => point.totalScore !== null))
+    .sort((left, right) => {
+      const leftScore = left.latestScore ?? -1;
+      const rightScore = right.latestScore ?? -1;
+
+      if (rightScore !== leftScore) {
+        return rightScore - leftScore;
+      }
+
+      return left.name.localeCompare(right.name, "id");
+    });
   const yearlyKpis = mapYearlyKpis(yearlyRows);
   const bonusPool = finance?.bonusPool ?? 0;
   const eligibleKpis = yearlyKpis.filter((row) => row.avgScore >= 70);
@@ -926,6 +1455,8 @@ async function buildOwnerDashboardData(input?: {
     ...baseData,
     teamUsers,
     kpiMonthOptions,
+    kpiTrendMonths,
+    kpiTrendSeries,
     selectedKpiMonth,
     monthlyKpiPeriodLabel: selectedKpiMonth?.label ?? formatMonthYear(currentMonth, currentYear),
     monthlyKpiIsFinal: Boolean(selectedKpiMonthMeta),
@@ -984,25 +1515,40 @@ async function buildOwnerDashboardData(input?: {
           bonusPool: finance.bonusPool,
         }
       : null,
+    salesMarketing: await getSalesMarketingOwnerData({
+      selectedUserId: input?.salesMarketingUserId,
+      selectedMonth: input?.salesMarketingMonth,
+      selectedYear: input?.salesMarketingYear,
+    }),
   };
 }
 
 export async function getOwnerDashboardData(input?: {
+  currentUserId?: string;
   tab?: OwnerDashboardTab;
   kpiMonthKey?: string;
   slipMonthKey?: string;
   slipUserId?: string;
   lockedMonthKey?: string;
   monitoringMonthKey?: string;
+  monitoringPeriodPreset?: string;
+  monitoringStartDate?: string;
+  monitoringEndDate?: string;
   monitoringUserId?: string;
   simulationAmount?: string;
   simulationEndMonthKey?: string;
   simulationStartMonthKey?: string;
+  salesMarketingUserId?: string;
+  salesMarketingMonth?: string;
+  salesMarketingYear?: string;
 }): Promise<OwnerDashboardData> {
   return buildOwnerDashboardData(input);
 }
 
-async function buildAdminDashboardData(): Promise<AdminDashboardData> {
+async function buildAdminDashboardData(
+  currentUserId: string,
+  options: { isWorklistAdmin?: boolean } = {},
+): Promise<AdminDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
   const tomorrowStart = addDays(todayStart, 1);
@@ -1012,11 +1558,14 @@ async function buildAdminDashboardData(): Promise<AdminDashboardData> {
     teamUsers,
     attendanceRows,
     progressRows,
+    todayWorklistRows,
+    dailyBriefingAcked,
     completedProgressRows,
     openProgressCount,
     completedProgressCount,
     monthlyRows,
     addonSummary,
+    plannerCalendarItems,
   ] =
     await Promise.all([
       getAssignableUsers(),
@@ -1038,6 +1587,16 @@ async function buildAdminDashboardData(): Promise<AdminDashboardData> {
         orderBy: {
           createdAt: "desc",
         },
+      }),
+      prisma.dailyProgress.findMany({
+        where: dailyWorklistWhere(todayStart),
+        select: progressRowSelect,
+        orderBy: [{ targetSelesai: "asc" }, { createdAt: "desc" }],
+      }),
+      getDailyBriefingAcked({
+        userId: currentUserId,
+        briefingDate: todayStart,
+        briefingType: "team-worklist",
       }),
       prisma.dailyProgress.findMany({
         where: {
@@ -1076,6 +1635,7 @@ async function buildAdminDashboardData(): Promise<AdminDashboardData> {
         year: currentYear,
         month: currentMonth,
       }),
+      getPlannerCalendarItems(),
     ]);
 
   const attendanceOverrideMap = await getWorkdayOverrideMapForDates(
@@ -1084,7 +1644,11 @@ async function buildAdminDashboardData(): Promise<AdminDashboardData> {
   const attendanceToday = mapAttendanceRows(attendanceRows, attendanceOverrideMap);
 
   return {
+    isWorklistAdmin: options.isWorklistAdmin,
     teamUsers,
+    plannerCalendarItems,
+    todayWorklist: mapProgressRows(todayWorklistRows),
+    dailyBriefingAcked,
     attendanceSummary: summarizeAttendance(attendanceToday),
     progressRows: mapProgressRows(progressRows),
     completedProgressRows: mapProgressRows(completedProgressRows),
@@ -1097,8 +1661,11 @@ async function buildAdminDashboardData(): Promise<AdminDashboardData> {
   };
 }
 
-export async function getAdminDashboardData(): Promise<AdminDashboardData> {
-  return buildAdminDashboardData();
+export async function getAdminDashboardData(
+  currentUserId: string,
+  options: { isWorklistAdmin?: boolean } = {},
+): Promise<AdminDashboardData> {
+  return buildAdminDashboardData(currentUserId, options);
 }
 
 async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashboardData> {
@@ -1107,7 +1674,21 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
   const tomorrowStart = addDays(todayStart, 1);
   const { month: currentMonth, year: currentYear } = getAppDateParts(now);
 
-  const [attendanceToday, recentAttendance, progressRows, monthlyKpi, yearlyKpi, stopCardRows, overtimeSummary, addonSummary] = await Promise.all([
+  const [
+    attendanceToday,
+    recentAttendance,
+    progressRows,
+    todayWorklistRows,
+    dailyBriefingAcked,
+    monthlyKpi,
+    yearlyKpi,
+    stopCardRows,
+    overtimeSummary,
+    addonSummary,
+    attendanceCorrections,
+    plannerCalendarItems,
+    salesMarketing,
+  ] = await Promise.all([
     prisma.attendance.findFirst({
       where: {
         userId,
@@ -1138,7 +1719,16 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
       orderBy: {
         createdAt: "desc",
       },
-      take: 8,
+    }),
+    prisma.dailyProgress.findMany({
+      where: dailyWorklistWhere(todayStart, userId),
+      select: progressRowSelect,
+      orderBy: [{ targetSelesai: "asc" }, { createdAt: "desc" }],
+    }),
+    getDailyBriefingAcked({
+      userId,
+      briefingDate: todayStart,
+      briefingType: "employee-worklist",
     }),
     prisma.kpiMonthly.findUnique({
       where: {
@@ -1179,7 +1769,16 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
       month: currentMonth,
       userId,
     }),
+    getEmployeeAttendanceCorrectionRequests(userId),
+    getPlannerCalendarItems(),
+    getSalesMarketingEmployeeData(userId),
   ]);
+  const earningSummary = await getMonthlyEarningSummary({
+    year: currentYear,
+    month: currentMonth,
+    userId,
+    overtimeAmount: overtimeSummary.totalAmount,
+  });
 
   const attendanceOverrideMap = await getWorkdayOverrideMapForDates([
     attendanceToday?.date,
@@ -1190,10 +1789,16 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
   const mappedYearly = yearlyKpi ? mapYearlyKpis([yearlyKpi])[0] : null;
 
   return {
+    attendanceRuleV2Enabled: getAttendanceRuleConfig().ruleV2Enabled,
+    attendanceCorrectionDeadlineLabel: getAttendanceRuleConfig().correctionDeadlineLabel,
+    plannerCalendarItems,
+    todayWorklist: mapProgressRows(todayWorklistRows),
+    dailyBriefingAcked,
     attendanceToday: attendanceToday
       ? mapAttendanceRows([attendanceToday], attendanceOverrideMap)[0]
       : null,
     recentAttendance: mapAttendanceRows(recentAttendance, attendanceOverrideMap),
+    attendanceCorrections: mapAttendanceCorrectionRequests(attendanceCorrections),
     progressRows: mapProgressRows(progressRows),
     monthlyKpi: mappedMonthly,
     yearlyKpi: mappedYearly,
@@ -1206,6 +1811,8 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
     addonRows: addonSummary.rows,
     addonMonthLabel: formatMonthYear(currentMonth, currentYear),
     addonMonthlyTotalQuantity: addonSummary.totalQuantity,
+    earningSummary,
+    salesMarketing,
   };
 }
 

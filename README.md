@@ -30,7 +30,7 @@ Catatan:
 - `DATABASE_URL` adalah koneksi runtime aplikasi ke database PostgreSQL VPS.
 - `DIRECT_URL` dipakai Prisma untuk operasi schema/migration.
 - `AUTH_SECRET` dipakai untuk tanda tangan cookie session lokal. Gunakan nilai panjang dan acak di production.
-- `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` boleh dipasang sementara hanya untuk migrasi password lama. Jika user login berhasil memakai password lama Supabase, aplikasi langsung menyimpan hash lokal ke PostgreSQL VPS.
+- Login, session, password hash, dan data aplikasi hanya memakai PostgreSQL VPS. Jangan menambahkan kredensial Supabase atau Vercel ke environment OPS.
 - Jangan gunakan file `.env` di root repo. Command utama sengaja diblokir jika `.env` ada.
 
 ## Setup Lokal

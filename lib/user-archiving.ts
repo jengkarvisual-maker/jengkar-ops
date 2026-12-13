@@ -1,4 +1,4 @@
-import { type Prisma, UserRole } from "@prisma/client";
+import { EmployeePersonalityType, type Prisma, UserRole } from "@prisma/client";
 import { cache } from "react";
 
 import { EXCLUDED_OPERATIONAL_EMAILS } from "@/lib/constants";
@@ -11,6 +11,8 @@ export type UserArchiveAwareRecord = {
   role: UserRole;
   authUserId: string | null;
   isActive: boolean;
+  employeeQuote: string | null;
+  employeePersonalityType: EmployeePersonalityType | null;
 };
 
 const LEGACY_ARCHIVED_EMAIL_PREFIX = "archived+";
@@ -115,6 +117,8 @@ export async function findUserByEmailWithArchiveState(
         role: true,
         authUserId: true,
         isActive: true,
+        employeeQuote: true,
+        employeePersonalityType: true,
       },
     });
   }
@@ -129,6 +133,8 @@ export async function findUserByEmailWithArchiveState(
       email: true,
       role: true,
       authUserId: true,
+      employeeQuote: true,
+      employeePersonalityType: true,
     },
   });
 
@@ -155,6 +161,8 @@ export async function findUserByIdWithArchiveState(
         role: true,
         authUserId: true,
         isActive: true,
+        employeeQuote: true,
+        employeePersonalityType: true,
       },
     });
   }
@@ -169,6 +177,8 @@ export async function findUserByIdWithArchiveState(
       email: true,
       role: true,
       authUserId: true,
+      employeeQuote: true,
+      employeePersonalityType: true,
     },
   });
 

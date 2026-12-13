@@ -331,6 +331,10 @@ export function getRoleLabel(role: UserRole) {
     return "Admin";
   }
 
+  if (role === UserRole.WORKLIST_ADMIN) {
+    return "Admin Worklist";
+  }
+
   return "Karyawan";
 }
 

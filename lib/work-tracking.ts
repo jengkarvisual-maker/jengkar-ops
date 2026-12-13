@@ -1,7 +1,11 @@
-import { AddonType, Prisma } from "@prisma/client";
+import { AddonType, AttendanceOvertimeStatus, AttendanceRuleVersion, Prisma } from "@prisma/client";
 
+import { buildMonthlyOvertimeShadowRows } from "@/lib/attendance-review";
+import { isAttendancePayrollV2ActiveForDate } from "@/lib/attendance-v2";
+import { calculateOvertimeAmount } from "@/lib/payment-receipts";
 import { prisma } from "@/lib/prisma";
 import { buildActiveKaryawanWhere } from "@/lib/user-archiving";
+import { getInclusiveDateRange } from "@/lib/monitoring-period";
 import {
   formatMonthYear,
   getAppDateParts,
@@ -9,7 +13,7 @@ import {
   getMonthBounds,
   roundNumber,
 } from "@/lib/utils";
-import type { DashboardMonthOption, EmployeeAddonItem, OvertimeItem } from "@/types/dashboard";
+import type { DashboardMonthOption, EmployeeAddonItem, OvertimeItem, OvertimeShadowItem } from "@/types/dashboard";
 
 export const ADDON_TYPE_LABELS: Record<AddonType, string> = {
   TALENT_KONTEN: "Talent Konten",
@@ -107,10 +111,253 @@ export function calculateOvertimeHours(
   return roundNumber(diffMs / (1000 * 60 * 60), 2);
 }
 
+export function convertOvertimeMinutesToHours(minutes: number | null | undefined) {
+  if (!minutes || minutes <= 0) {
+    return 0;
+  }
+
+  return roundNumber(minutes / 60, 2);
+}
+
 export async function getMonthlyOvertimeSummary(input: {
   year: number;
   month: number;
   userId?: string;
+}) {
+  const { start, end } = getMonthBounds(input.year, input.month);
+  return getPeriodOvertimeSummary({
+    startDate: start,
+    endDate: addPeriodEndExclusiveBack(end),
+    userId: input.userId,
+  });
+}
+
+function addPeriodEndExclusiveBack(endExclusive: Date) {
+  const endDate = new Date(endExclusive);
+  endDate.setUTCDate(endDate.getUTCDate() - 1);
+  return endDate;
+}
+
+export async function getPeriodOvertimeSummary(input: {
+  startDate: Date;
+  endDate: Date;
+  userId?: string;
+}) {
+  const { start, endExclusive } = getInclusiveDateRange(input);
+  const employeeWhere = await buildActiveKaryawanWhere(input.userId);
+  const attendanceRows = await prisma.attendance.findMany({
+    where: {
+      date: {
+        gte: start,
+        lt: endExclusive,
+      },
+      overtimeRuleVersion: AttendanceRuleVersion.V2,
+      user: employeeWhere,
+      OR: [
+        {
+          overtimeCalculatedMinutes: {
+            gt: 0,
+          },
+        },
+        {
+          overtimeApprovedMinutes: {
+            gt: 0,
+          },
+        },
+        {
+          overtimeStatus: {
+            in: [
+              AttendanceOvertimeStatus.PENDING_REVIEW,
+              AttendanceOvertimeStatus.CALCULATED,
+              AttendanceOvertimeStatus.CORRECTION_REQUESTED,
+              AttendanceOvertimeStatus.APPROVED,
+              AttendanceOvertimeStatus.PARTIALLY_APPROVED,
+              AttendanceOvertimeStatus.REJECTED,
+            ],
+          },
+        },
+      ],
+    },
+    select: {
+      id: true,
+      userId: true,
+      date: true,
+      checkIn: true,
+      checkOut: true,
+      overtimeCalculatedMinutes: true,
+      overtimeApprovedMinutes: true,
+      overtimeStatus: true,
+      overtimeReviewedAt: true,
+      overtimeWorkBrand: true,
+      overtimeReviewedBy: {
+        select: {
+          name: true,
+        },
+      },
+      paymentReceiptItem: {
+        select: {
+          receiptId: true,
+        },
+      },
+      user: {
+        select: {
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: [{ date: "desc" }, { user: { name: "asc" } }],
+  });
+
+  const rowsWithHours = attendanceRows.map((row) => {
+    const isApproved =
+      row.overtimeStatus === AttendanceOvertimeStatus.APPROVED ||
+      row.overtimeStatus === AttendanceOvertimeStatus.PARTIALLY_APPROVED;
+
+    return {
+      attendanceId: row.id,
+      userId: row.userId,
+      name: row.user.name,
+      email: row.user.email,
+      date: row.date,
+      checkIn: row.checkIn,
+      checkOut: row.checkOut,
+      potentialOvertimeHours: convertOvertimeMinutesToHours(row.overtimeCalculatedMinutes),
+      overtimeHours: isApproved ? convertOvertimeMinutesToHours(row.overtimeApprovedMinutes) : 0,
+      overtimeStatus: row.overtimeStatus,
+      overtimeReviewedAt: row.overtimeReviewedAt,
+      overtimeReviewerName: row.overtimeReviewedBy?.name ?? null,
+      overtimeWorkBrand: row.overtimeWorkBrand,
+      isPaid: !!row.paymentReceiptItem,
+    };
+  });
+
+  const monthlyTotals = rowsWithHours.reduce<Map<string, number>>((map, row) => {
+    map.set(row.userId, roundNumber((map.get(row.userId) ?? 0) + row.overtimeHours, 2));
+    return map;
+  }, new Map());
+
+  const rows: OvertimeItem[] = rowsWithHours.map((row) => ({
+    ...row,
+    monthTotalHours: monthlyTotals.get(row.userId) ?? row.overtimeHours,
+  }));
+
+  return {
+    rows,
+    totalHours: roundNumber(rows.reduce((sum, row) => sum + row.overtimeHours, 0), 2),
+    totalAmount: rows.reduce((sum, row) => sum + calculateOvertimeAmount(Math.round(row.overtimeHours * 60)), 0),
+  };
+}
+
+export async function getMonthlyApprovedOvertimeSummary(input: {
+  year: number;
+  month: number;
+  userId?: string;
+}) {
+  const { start, end } = getMonthBounds(input.year, input.month);
+  return getPeriodApprovedOvertimeSummary({
+    startDate: start,
+    endDate: addPeriodEndExclusiveBack(end),
+    userId: input.userId,
+  });
+}
+
+export async function getPeriodApprovedOvertimeSummary(input: {
+  startDate: Date;
+  endDate: Date;
+  userId?: string;
+}) {
+  const { start, endExclusive } = getInclusiveDateRange(input);
+  const employeeWhere = await buildActiveKaryawanWhere(input.userId);
+  const attendanceRows = await prisma.attendance.findMany({
+    where: {
+      date: {
+        gte: start,
+        lt: endExclusive,
+      },
+      overtimeRuleVersion: AttendanceRuleVersion.V2,
+      overtimeStatus: {
+        in: [
+          AttendanceOvertimeStatus.APPROVED,
+          AttendanceOvertimeStatus.PARTIALLY_APPROVED,
+        ],
+      },
+      overtimeApprovedMinutes: {
+        gt: 0,
+      },
+      user: employeeWhere,
+    },
+    select: {
+      id: true,
+      userId: true,
+      date: true,
+      checkIn: true,
+      administrativeCheckOutAt: true,
+      checkOut: true,
+      overtimeCalculatedMinutes: true,
+      overtimeApprovedMinutes: true,
+      overtimeStatus: true,
+      overtimeReviewedAt: true,
+      overtimeWorkBrand: true,
+      overtimeReviewedBy: {
+        select: {
+          name: true,
+        },
+      },
+      paymentReceiptItem: {
+        select: {
+          receiptId: true,
+        },
+      },
+      user: {
+        select: {
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: [{ date: "desc" }, { user: { name: "asc" } }],
+  });
+
+  const rowsWithHours = attendanceRows.map((row) => ({
+    attendanceId: row.id,
+    userId: row.userId,
+    name: row.user.name,
+    email: row.user.email,
+    date: row.date,
+    checkIn: row.checkIn,
+    checkOut: row.checkOut,
+    potentialOvertimeHours: convertOvertimeMinutesToHours(row.overtimeCalculatedMinutes),
+    overtimeHours: convertOvertimeMinutesToHours(row.overtimeApprovedMinutes),
+    overtimeStatus: row.overtimeStatus,
+    overtimeReviewedAt: row.overtimeReviewedAt,
+    overtimeReviewerName: row.overtimeReviewedBy?.name ?? null,
+    overtimeWorkBrand: row.overtimeWorkBrand,
+    isPaid: !!row.paymentReceiptItem,
+  }));
+
+  const monthlyTotals = rowsWithHours.reduce<Map<string, number>>((map, row) => {
+    map.set(row.userId, roundNumber((map.get(row.userId) ?? 0) + row.overtimeHours, 2));
+    return map;
+  }, new Map());
+
+  const rows: OvertimeItem[] = rowsWithHours.map((row) => ({
+    ...row,
+    monthTotalHours: monthlyTotals.get(row.userId) ?? row.overtimeHours,
+  }));
+
+  return {
+    rows,
+    totalHours: roundNumber(rows.reduce((sum, row) => sum + row.overtimeHours, 0), 2),
+    totalAmount: rows.reduce((sum, row) => sum + calculateOvertimeAmount(Math.round(row.overtimeHours * 60)), 0),
+  };
+}
+
+export async function getMonthlyPayrollOvertimeSummary(input: {
+  year: number;
+  month: number;
+  userId?: string;
+  onlyUnpaid?: boolean;
 }) {
   const { start, end } = getMonthBounds(input.year, input.month);
   const employeeWhere = await buildActiveKaryawanWhere(input.userId);
@@ -120,16 +367,43 @@ export async function getMonthlyOvertimeSummary(input: {
         gte: start,
         lt: end,
       },
-      checkOut: {
-        not: null,
-      },
       user: employeeWhere,
+      ...(input.onlyUnpaid ? { paymentReceiptItem: null } : {}),
+      OR: [
+        {
+          checkOut: {
+            not: null,
+          },
+        },
+        {
+          overtimeApprovedMinutes: {
+            gt: 0,
+          },
+        },
+      ],
     },
     select: {
       id: true,
       userId: true,
       date: true,
       checkOut: true,
+      administrativeCheckOutAt: true,
+      overtimeCalculatedMinutes: true,
+      overtimeApprovedMinutes: true,
+      overtimeRuleVersion: true,
+      overtimeStatus: true,
+      overtimeReviewedAt: true,
+      overtimeWorkBrand: true,
+      overtimeReviewedBy: {
+        select: {
+          name: true,
+        },
+      },
+      paymentReceiptItem: {
+        select: {
+          receiptId: true,
+        },
+      },
       user: {
         select: {
           name: true,
@@ -141,15 +415,35 @@ export async function getMonthlyOvertimeSummary(input: {
   });
 
   const rowsWithHours = attendanceRows
-    .map((row) => ({
-      attendanceId: row.id,
-      userId: row.userId,
-      name: row.user.name,
-      email: row.user.email,
-      date: row.date,
-      checkOut: row.checkOut!,
-      overtimeHours: calculateOvertimeHours(row.date, row.checkOut),
-    }))
+    .map((row) => {
+      const useApprovedV2 = isAttendancePayrollV2ActiveForDate(row.date);
+      const isApprovedV2 =
+        (row.overtimeStatus === AttendanceOvertimeStatus.APPROVED ||
+          row.overtimeStatus === AttendanceOvertimeStatus.PARTIALLY_APPROVED);
+
+      const overtimeHours = useApprovedV2
+        ? isApprovedV2
+          ? convertOvertimeMinutesToHours(row.overtimeApprovedMinutes)
+          : 0
+        : calculateOvertimeHours(row.date, row.checkOut);
+
+      return {
+        attendanceId: row.id,
+        userId: row.userId,
+        name: row.user.name,
+        email: row.user.email,
+        date: row.date,
+        checkIn: null,
+        checkOut: row.checkOut,
+        potentialOvertimeHours: convertOvertimeMinutesToHours(row.overtimeCalculatedMinutes),
+        overtimeHours,
+        overtimeStatus: row.overtimeStatus,
+        overtimeReviewedAt: row.overtimeReviewedAt,
+        overtimeReviewerName: row.overtimeReviewedBy?.name ?? null,
+        overtimeWorkBrand: row.overtimeWorkBrand,
+        isPaid: !!row.paymentReceiptItem,
+      };
+    })
     .filter((row) => row.overtimeHours > 0);
 
   const monthlyTotals = rowsWithHours.reduce<Map<string, number>>((map, row) => {
@@ -165,6 +459,34 @@ export async function getMonthlyOvertimeSummary(input: {
   return {
     rows,
     totalHours: roundNumber(rows.reduce((sum, row) => sum + row.overtimeHours, 0), 2),
+    totalAmount: rows.reduce((sum, row) => sum + calculateOvertimeAmount(Math.round(row.overtimeHours * 60)), 0),
+  };
+}
+
+export async function getMonthlyOvertimeShadowSummary(input: {
+  year: number;
+  month: number;
+  userId?: string;
+  startDate?: Date;
+  endDate?: Date;
+}) {
+  const rows = await buildMonthlyOvertimeShadowRows(input);
+
+  return {
+    rows: rows as OvertimeShadowItem[],
+    totalLegacyHours: roundNumber(
+      rows.reduce((sum, row) => sum + convertOvertimeMinutesToHours(row.legacyMinutes), 0),
+      2,
+    ),
+    totalCalculatedHours: roundNumber(
+      rows.reduce((sum, row) => sum + convertOvertimeMinutesToHours(row.calculatedMinutes), 0),
+      2,
+    ),
+    totalApprovedHours: roundNumber(
+      rows.reduce((sum, row) => sum + convertOvertimeMinutesToHours(row.approvedMinutes), 0),
+      2,
+    ),
+    differingRowsCount: rows.filter((row) => row.deltaMinutes !== 0).length,
   };
 }
 

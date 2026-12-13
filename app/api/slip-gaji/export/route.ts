@@ -15,7 +15,7 @@ type ExportPayload = {
   monthKey?: string;
   baseSalary?: number | string | null;
   overtimeRate?: number | string | null;
-  addonPrices?: Record<string, number | string | null | undefined>;
+  monthlyRevenue?: number | string | null;
 };
 
 function parseMoneyValue(value: number | string | null | undefined) {
@@ -177,19 +177,13 @@ export async function POST(request: Request) {
 
   const baseSalary = parseMoneyValue(payload?.baseSalary);
   const overtimeRate = parseMoneyValue(payload?.overtimeRate);
-  const addonPrices = payload?.addonPrices ?? {};
-  const addonRows = slipData.addonItems.map((item) => {
-    const price = parseMoneyValue(addonPrices[item.addonType]);
-
-    return {
-      ...item,
-      price,
-      total: item.quantity * price,
-    };
-  });
+  const monthlyRevenue = parseMoneyValue(payload?.monthlyRevenue);
+  const revenueFee = Math.round(monthlyRevenue * 0.1);
   const totalOvertimePay = slipData.overtimeTotalHours * overtimeRate;
-  const totalAddonPay = addonRows.reduce((sum, row) => sum + row.total, 0);
-  const totalReceived = baseSalary + totalOvertimePay + totalAddonPay + slipData.bonusKpi;
+  const addonAmount = slipData.earningSummary?.addonAmount ?? 0;
+  const reimbursementAmount = slipData.earningSummary?.reimbursementAmount ?? 0;
+  const totalEarning = baseSalary + totalOvertimePay + slipData.bonusKpi + addonAmount + revenueFee;
+  const salaryTransferEstimate = baseSalary + slipData.bonusKpi + revenueFee;
 
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([595.28, 841.89]);
@@ -227,47 +221,34 @@ export async function POST(request: Request) {
   drawText(page, `Bulan: ${slipData.selectedMonthLabel}`, 320, 698, 9.5, font);
 
   drawText(page, "Breakdown Gaji", 42, 670, 10.5, boldFont);
-  drawSummaryRow(page, "Gaji Pokok", formatCurrency(baseSalary), 650, font, boldFont);
+  drawSummaryRow(page, "Gaji Pokok / Upah Harian", formatCurrency(baseSalary), 650, font, boldFont);
   drawSummaryRow(page, "Total Uang Lembur", formatCurrency(totalOvertimePay), 634, font, boldFont);
-  drawSummaryRow(page, "Total Uang Pekerjaan Add-on", formatCurrency(totalAddonPay), 618, font, boldFont);
-  drawSummaryRow(page, "Bonus KPI", formatCurrency(slipData.bonusKpi), 602, font, boldFont);
-  drawSummaryRow(page, "Total Diterima", formatCurrency(totalReceived), 584, font, boldFont, true);
-  drawRule(page, 574);
+  drawSummaryRow(page, "Bonus KPI", formatCurrency(slipData.bonusKpi), 618, font, boldFont);
+  drawSummaryRow(page, "Total Pekerjaan Add On", formatCurrency(addonAmount), 602, font, boldFont);
+  drawSummaryRow(page, "Fee Omzet 10%", formatCurrency(revenueFee), 586, font, boldFont);
+  drawSummaryRow(page, "Total Penghasilan Bulanan", formatCurrency(totalEarning), 568, font, boldFont, true);
+  drawSummaryRow(page, "Total Reimbursement", formatCurrency(reimbursementAmount), 550, font, boldFont);
+  drawSummaryRow(page, "Estimasi Transfer Gaji", formatCurrency(salaryTransferEstimate), 532, font, boldFont, true);
+  drawRule(page, 514);
 
-  drawText(page, "Detail Lembur", 42, 552, 10.5, boldFont);
-  drawSummaryRow(page, "Total jam lembur", formatHours(slipData.overtimeTotalHours), 534, font, boldFont, false, 52, 275);
-  drawSummaryRow(page, "Harga lembur per jam", formatCurrency(overtimeRate), 518, font, boldFont, false, 52, 275);
-  drawSummaryRow(page, "Total uang lembur", formatCurrency(totalOvertimePay), 502, font, boldFont, false, 52, 275);
+  drawText(page, "Detail Lembur", 42, 492, 10.5, boldFont);
+  drawSummaryRow(page, "Total jam lembur", formatHours(slipData.overtimeTotalHours), 474, font, boldFont, false, 52, 275);
+  drawSummaryRow(page, "Harga lembur per jam", formatCurrency(overtimeRate), 458, font, boldFont, false, 52, 275);
+  drawSummaryRow(page, "Total uang lembur", formatCurrency(totalOvertimePay), 442, font, boldFont, false, 52, 275);
 
-  drawText(page, "Detail Pekerjaan Add-on", 310, 552, 10.5, boldFont);
-  if (addonRows.length === 0) {
-    drawText(page, "Tidak ada pekerjaan add-on pada periode ini.", 310, 534, 9.5, font, rgb(0.35, 0.35, 0.38));
-  } else {
-    let addonY = 534;
+  drawRule(page, 410);
 
-    addonRows.slice(0, 6).forEach((row) => {
-      const label = `${row.addonTypeLabel} | Qty ${row.quantity}`;
-      const middle = `@ ${formatCurrency(row.price)}`;
-      const total = formatCurrency(row.total);
-      const middleWidth = font.widthOfTextAtSize(middle, 8.8);
-      const totalWidth = boldFont.widthOfTextAtSize(total, 8.8);
+  drawText(page, "Fee Omzet", 310, 492, 10.5, boldFont);
+  drawSummaryRow(page, "Omzet manual", formatCurrency(monthlyRevenue), 474, font, boldFont, false, 310, 545);
+  drawSummaryRow(page, "Fee 10%", formatCurrency(revenueFee), 458, font, boldFont, false, 310, 545);
 
-      drawText(page, label, 310, addonY, 8.8, font);
-      drawText(page, middle, 460 - middleWidth, addonY, 8.8, font, rgb(0.35, 0.35, 0.38));
-      drawText(page, total, 545 - totalWidth, addonY, 8.8, boldFont);
-      addonY -= 14;
-    });
-  }
-
-  drawRule(page, 454);
-
-  drawText(page, "Bonus KPI", 42, 432, 10.5, boldFont);
-  drawSummaryRow(page, "Nilai bonus", formatCurrency(slipData.bonusKpi), 414, font, boldFont, false, 52, 275);
+  drawText(page, "Bonus KPI", 42, 388, 10.5, boldFont);
+  drawSummaryRow(page, "Nilai bonus", formatCurrency(slipData.bonusKpi), 370, font, boldFont, false, 52, 275);
   drawWrappedText(
     page,
     slipData.bonusKpiMessage ?? "Bonus KPI mengikuti logic simulasi uang karyawan untuk bulan terpilih.",
     42,
-    398,
+    354,
     180,
     11,
     8.8,
@@ -275,14 +256,14 @@ export async function POST(request: Request) {
     rgb(0.35, 0.35, 0.38),
   );
 
-  drawText(page, "Rekap Absensi", 310, 432, 10.5, boldFont);
-  drawSummaryRow(page, "Check in tepat waktu", `${slipData.attendanceRecap.onTime} kali`, 414, font, boldFont, false, 310, 545);
-  drawSummaryRow(page, "Check in terlambat", `${slipData.attendanceRecap.late} kali`, 398, font, boldFont, false, 310, 545);
+  drawText(page, "Rekap Absensi", 310, 388, 10.5, boldFont);
+  drawSummaryRow(page, "Check in tepat waktu", `${slipData.attendanceRecap.onTime} kali`, 370, font, boldFont, false, 310, 545);
+  drawSummaryRow(page, "Check in terlambat", `${slipData.attendanceRecap.late} kali`, 354, font, boldFont, false, 310, 545);
   drawSummaryRow(
     page,
     "Check out di atas jam 17.00",
     `${slipData.attendanceRecap.checkoutAfterFive} kali`,
-    382,
+    338,
     font,
     boldFont,
     false,
@@ -290,14 +271,14 @@ export async function POST(request: Request) {
     545,
   );
 
-  drawRule(page, 362);
+  drawRule(page, 318);
 
-  drawText(page, "KPI", 42, 340, 10.5, boldFont);
+  drawText(page, "KPI", 42, 296, 10.5, boldFont);
   drawSummaryRow(
     page,
     `Nilai KPI ${slipData.selectedMonthLabel}`,
     slipData.monthlyKpi ? formatScore(slipData.monthlyKpi.totalScore) : "Belum tersedia",
-    322,
+    278,
     font,
     boldFont,
   );
@@ -305,21 +286,12 @@ export async function POST(request: Request) {
     page,
     "Nilai rata-rata KPI karyawan",
     slipData.averageKpi !== null ? formatScore(slipData.averageKpi) : "Belum tersedia",
-    306,
+    262,
     font,
     boldFont,
   );
 
-  drawRule(page, 272);
-
-  drawText(page, "Naila Salamah", 72, 178, 10, boldFont);
-  drawText(page, "Finance", 72, 162, 9, font, rgb(0.35, 0.35, 0.38));
-  page.drawLine({
-    start: { x: 72, y: 205 },
-    end: { x: 230, y: 205 },
-    thickness: 1,
-    color: rgb(0.7, 0.7, 0.72),
-  });
+  drawRule(page, 230);
 
   drawText(page, "Irawan Gepy Kristianto", 336, 178, 10, boldFont);
   drawText(page, "Owner", 336, 162, 9, font, rgb(0.35, 0.35, 0.38));
@@ -332,6 +304,15 @@ export async function POST(request: Request) {
 
   drawText(page, "Rumah Jengkar", 42, 104, 8.5, boldFont, rgb(0.35, 0.35, 0.38));
   drawText(page, `Data dibaca dari sistem OPS pada ${formatDate(new Date())}`, 42, 90, 8.5, font, rgb(0.5, 0.5, 0.54));
+  drawText(
+    page,
+    "Catatan: Uang Lembur, Pekerjaan Add On, dan Reimbursement sudah diterima per minggu.",
+    42,
+    66,
+    8,
+    font,
+    rgb(0.45, 0.45, 0.48),
+  );
 
   const bytes = await pdf.save();
   const fileName = `slip-gaji-${slipData.selectedUserName.replace(/\s+/g, "-").toLowerCase()}-${selectedMonthKey}.pdf`;

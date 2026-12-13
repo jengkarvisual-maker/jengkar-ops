@@ -1,6 +1,7 @@
 import { AttendanceStatus } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { getMonthlyEarningSummary } from "@/lib/compensation";
 import { buildActiveKaryawanWhere } from "@/lib/user-archiving";
 import {
   buildWorkdayDateKey,
@@ -18,12 +19,10 @@ import {
   buildRecentMonthOptions,
   calculateOvertimeHours,
   findMonthOption,
-  getMonthlyAddonSummary,
-  getMonthlyOvertimeSummary,
+  getMonthlyPayrollOvertimeSummary,
 } from "@/lib/work-tracking";
 import type {
   MonthlyKpiItem,
-  SlipGajiAddonItem,
   SlipGajiData,
 } from "@/types/dashboard";
 
@@ -43,14 +42,13 @@ function createEmptySlipGajiData(anchor = new Date()): SlipGajiData {
       checkoutAfterFive: 0,
     },
     overtimeTotalHours: 0,
-    addonItems: [],
-    addonTotalQuantity: 0,
     monthlyKpi: null,
     averageKpi: null,
     bonusKpi: 0,
     bonusKpiAvailable: false,
     bonusKpiMessage: null,
     financeBonusPool: 0,
+    earningSummary: null,
   };
 }
 
@@ -76,27 +74,6 @@ function mapMonthlyKpiRow(row: {
     scoreDisiplin: row.scoreDisiplin,
     totalScore: row.totalScore,
   };
-}
-
-function aggregateAddonItems(
-  rows: Awaited<ReturnType<typeof getMonthlyAddonSummary>>["rows"],
-): SlipGajiAddonItem[] {
-  const map = new Map<string, SlipGajiAddonItem>();
-
-  rows.forEach((row) => {
-    const existing = map.get(row.addonType) ?? {
-      addonType: row.addonType,
-      addonTypeLabel: row.addonTypeLabel,
-      quantity: 0,
-    };
-
-    existing.quantity += row.addonQuantity;
-    map.set(row.addonType, existing);
-  });
-
-  return Array.from(map.values()).sort((left, right) =>
-    left.addonTypeLabel.localeCompare(right.addonTypeLabel, "id"),
-  );
 }
 
 export async function getOwnerSlipGajiData(input?: {
@@ -146,8 +123,6 @@ export async function getOwnerSlipGajiData(input?: {
   const [
     attendanceRows,
     overrideMap,
-    overtimeSummary,
-    addonSummary,
     monthlyKpiRow,
     allMonthlyKpiRowsForUser,
     allMonthlyKpiRowsForPeriod,
@@ -172,16 +147,6 @@ export async function getOwnerSlipGajiData(input?: {
       },
     }),
     getWorkdayOverrideMapForRange(start, end),
-    getMonthlyOvertimeSummary({
-      year: selectedMonth.year,
-      month: selectedMonth.month,
-      userId: employee.id,
-    }),
-    getMonthlyAddonSummary({
-      year: selectedMonth.year,
-      month: selectedMonth.month,
-      userId: employee.id,
-    }),
     prisma.kpiMonthly.findUnique({
       where: {
         userId_year_month: {
@@ -239,6 +204,12 @@ export async function getOwnerSlipGajiData(input?: {
     }),
   ]);
 
+  const resolvedOvertimeSummary = await getMonthlyPayrollOvertimeSummary({
+    year: selectedMonth.year,
+    month: selectedMonth.month,
+    userId: employee.id,
+  });
+
   const attendanceRecap = attendanceRows.reduce(
     (summary, row) => {
       const status =
@@ -268,8 +239,6 @@ export async function getOwnerSlipGajiData(input?: {
       checkoutAfterFive: 0,
     },
   );
-
-  const addonItems = aggregateAddonItems(addonSummary.rows);
   const monthlyKpi = monthlyKpiRow ? mapMonthlyKpiRow(monthlyKpiRow) : null;
   const averageKpi =
     allMonthlyKpiRowsForUser.length > 0
@@ -313,15 +282,19 @@ export async function getOwnerSlipGajiData(input?: {
     selectedUserId: employee.id,
     selectedUserName: employee.name,
     attendanceRecap,
-    overtimeTotalHours: overtimeSummary.totalHours,
-    addonItems,
-    addonTotalQuantity: addonSummary.totalQuantity,
+    overtimeTotalHours: resolvedOvertimeSummary.totalHours,
     monthlyKpi,
     averageKpi,
     bonusKpi,
     bonusKpiAvailable,
     bonusKpiMessage,
     financeBonusPool,
+    earningSummary: await getMonthlyEarningSummary({
+      userId: employee.id,
+      year: selectedMonth.year,
+      month: selectedMonth.month,
+      overtimeAmount: resolvedOvertimeSummary.totalAmount,
+    }),
   };
 }
 

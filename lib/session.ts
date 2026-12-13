@@ -7,14 +7,14 @@ export const OPS_SESSION_COOKIE = "ops-session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function getSessionSecret() {
-  return env.authSecret || env.databaseUrl;
+  return env.authSecret;
 }
 
 function signPayload(payload: string) {
   const secret = getSessionSecret();
 
   if (!secret) {
-    throw new Error("AUTH_SECRET atau DATABASE_URL wajib tersedia untuk session lokal OPS.");
+    throw new Error("AUTH_SECRET wajib tersedia untuk session lokal OPS.");
   }
 
   return createHmac("sha256", secret).update(payload).digest("base64url");
