@@ -460,7 +460,79 @@ function DailyOvertimeMonitoringTable({
   }
 
   return (
-    <div className="ui-surface overflow-x-auto overflow-y-visible pb-3">
+    <>
+      <div className="grid gap-3 lg:hidden">
+        {teamUsers.map((user) => {
+          const userRows = rowsByUserId.get(user.id) ?? [];
+          const potentialHours = userRows.reduce((sum, row) => sum + row.potentialOvertimeHours, 0);
+          const approvedHours = userRows.reduce((sum, row) => sum + row.overtimeHours, 0);
+
+          return (
+            <article className="ui-card overflow-hidden" key={`mobile-${user.id}`}>
+              <div className="flex items-start justify-between gap-3 border-b border-line/70 px-4 py-3.5">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-foreground">{user.name}</p>
+                  <p className="mt-1 break-all text-xs text-muted">{user.email}</p>
+                </div>
+                <span className="shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted">
+                  {userRows.length} data
+                </span>
+              </div>
+
+              {userRows.length === 0 ? (
+                <div className="px-4 py-4 text-sm text-muted">Tidak ada lembur pada tanggal ini.</div>
+              ) : (
+                <div className="divide-y divide-line/70">
+                  {userRows.map((row) => (
+                    <div className="space-y-3 px-4 py-4" key={`mobile-${row.attendanceId}`}>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-2xl border border-line bg-surface px-3 py-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Check-in</p>
+                          <p className="mt-1 font-semibold text-foreground">{formatTime(row.checkIn)}</p>
+                        </div>
+                        <div className="rounded-2xl border border-line bg-surface px-3 py-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Check-out</p>
+                          <p className="mt-1 font-semibold text-foreground">{formatTime(row.checkOut)}</p>
+                        </div>
+                        <div className="rounded-2xl border border-line bg-surface px-3 py-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Potensi</p>
+                          <p className="mt-1 font-semibold text-foreground">{formatHours(row.potentialOvertimeHours)}</p>
+                        </div>
+                        <div className="rounded-2xl border border-success/15 bg-success/5 px-3 py-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-success">Disetujui</p>
+                          <p className="mt-1 font-semibold text-foreground">{formatHours(row.overtimeHours)}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <StatusChip label={overtimeStatusLabel(row.overtimeStatus)} tone={overtimeStatusTone(row.overtimeStatus)} />
+                          {row.overtimeReviewerName ? (
+                            <p className="mt-2 break-words text-xs leading-5 text-muted">
+                              Oleh {row.overtimeReviewerName}
+                              {row.overtimeReviewedAt ? ` - ${formatDateTime(row.overtimeReviewedAt)}` : ""}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className="w-full sm:w-auto sm:min-w-52">
+                          <OvertimeMonitoringEditControl row={row} />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {userRows.length > 1 ? (
+                    <div className="grid grid-cols-2 gap-2 bg-surface/70 px-4 py-3 text-sm">
+                      <p className="text-muted">Total potensi <span className="font-semibold text-foreground">{formatHours(potentialHours)}</span></p>
+                      <p className="text-right text-muted">Disetujui <span className="font-semibold text-foreground">{formatHours(approvedHours)}</span></p>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="ui-surface hidden overflow-x-auto overflow-y-visible pb-3 lg:block">
       <table className="w-full min-w-[1260px] table-fixed text-left text-sm">
         <colgroup>
           <col className="w-[240px]" />
@@ -568,7 +640,8 @@ function DailyOvertimeMonitoringTable({
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -705,8 +778,42 @@ function MonitoringFilterForm({ data }: { data: OwnerDashboardData }) {
 function MonthlyKpiTable({ rows, emptyDescription }: { rows: OwnerDashboardData["monthlyKpis"] | AdminDashboardData["monthlyKpis"]; emptyDescription: string }) {
   if (rows.length === 0) return <EmptyState description={emptyDescription} title="Belum ada KPI bulanan" />;
   return (
-    <TableShell>
-      <table className="min-w-full text-left text-sm">
+    <>
+      <div className="grid gap-3 md:hidden">
+        {rows.map((row) => {
+          const score = Math.max(0, Math.min(100, row.totalScore));
+
+          return (
+            <article className="ui-card p-4" key={`mobile-${row.id}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-foreground">{row.name}</p>
+                  <p className="mt-1 text-xs text-muted">{formatMonthYear(row.month, row.year)}</p>
+                </div>
+                <span className={`rounded-full border px-3 py-1 text-sm font-bold ${score >= 80 ? "border-success/15 bg-success/10 text-success" : "border-line bg-surface text-foreground"}`}>
+                  {formatScore(row.totalScore)}
+                </span>
+              </div>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-line/70">
+                <div className="h-full rounded-full bg-accent" style={{ width: `${score}%` }} />
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                <div className="rounded-2xl border border-line bg-surface px-3 py-2.5">
+                  <p className="text-xs text-muted">Kinerja</p>
+                  <p className="mt-1 font-semibold text-foreground">{formatScore(row.scoreKinerja)}</p>
+                </div>
+                <div className="rounded-2xl border border-line bg-surface px-3 py-2.5">
+                  <p className="text-xs text-muted">Disiplin</p>
+                  <p className="mt-1 font-semibold text-foreground">{formatScore(row.scoreDisiplin)}</p>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <div className="hidden md:block">
+        <TableShell>
+          <table className="min-w-full text-left text-sm">
         <thead className="bg-white/80 text-muted"><tr><th className="px-4 py-3 font-semibold">Nama</th><th className="px-4 py-3 font-semibold">Periode</th><th className="px-4 py-3 font-semibold">Kinerja</th><th className="px-4 py-3 font-semibold">Disiplin</th><th className="px-4 py-3 font-semibold">Total</th></tr></thead>
         <tbody>
           {rows.map((row) => (
@@ -719,8 +826,10 @@ function MonthlyKpiTable({ rows, emptyDescription }: { rows: OwnerDashboardData[
             </tr>
           ))}
         </tbody>
-      </table>
-    </TableShell>
+          </table>
+        </TableShell>
+      </div>
+    </>
   );
 }
 

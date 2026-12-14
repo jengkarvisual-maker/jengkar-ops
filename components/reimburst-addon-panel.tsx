@@ -4,6 +4,7 @@ import { BillingSubmissionStatus, BillingSubmissionType } from "@prisma/client";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CircleDollarSign, FileClock, ReceiptText } from "lucide-react";
 
 import {
   cancelBillingSubmissionAction,
@@ -606,6 +607,9 @@ export function ReimburstAddonPanel({ data }: ReimburstAddonPanelProps) {
     selectedAddonOption && Number.isInteger(parsedAddonQuantity) && parsedAddonQuantity > 0
       ? calculateAddonSubmissionTotal(selectedAddonOption.value, parsedAddonQuantity)
       : 0;
+  const unpaidHistoryCount = data.history.filter(
+    (item) => !item.isPaid && item.status !== BillingSubmissionStatus.CANCELED,
+  ).length;
 
   useEffect(() => {
     if (!state.success && !state.warning) {
@@ -633,14 +637,50 @@ export function ReimburstAddonPanel({ data }: ReimburstAddonPanelProps) {
 
   return (
     <div className="space-y-5">
+      <section className="grid gap-3 sm:grid-cols-3">
+        <article className="ui-card flex items-center gap-3 px-4 py-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent">
+            <ReceiptText aria-hidden="true" size={20} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Form aktif</p>
+            <p className="mt-1 truncate font-semibold text-foreground">Reimburst & Add On</p>
+          </div>
+        </article>
+        <article className="ui-card flex items-center gap-3 px-4 py-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-pending/10 text-pending">
+            <FileClock aria-hidden="true" size={20} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Riwayat saya</p>
+            <p className="mt-1 font-semibold text-foreground">{data.history.length} submission</p>
+          </div>
+        </article>
+        <article className="ui-card flex items-center gap-3 px-4 py-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-success/10 text-success">
+            <CircleDollarSign aria-hidden="true" size={20} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Belum dibayar</p>
+            <p className="mt-1 font-semibold text-foreground">{unpaidHistoryCount} tagihan</p>
+          </div>
+        </article>
+      </section>
+
       <section className="grid gap-4 lg:grid-cols-[0.86fr_1.14fr]">
         <form action={formAction} className="ui-panel grid gap-4 p-5 md:p-6" ref={formRef}>
           <input name="submissionKey" type="hidden" value={submissionKey} />
-          <div className="ui-pill w-fit">Form Tagihan</div>
-          <p className="text-sm leading-7 text-muted">
-            Data akan disimpan ke database lebih dulu, lalu notifikasi dikirim ke Telegram jika
-            konfigurasi tersedia.
-          </p>
+          <div className="flex items-start gap-3 border-b border-line/80 pb-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent">
+              <ReceiptText aria-hidden="true" size={20} />
+            </span>
+            <div>
+              <div className="ui-pill w-fit">Form Tagihan</div>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Data disimpan lebih dulu, lalu notifikasi Telegram dikirim jika konfigurasi tersedia.
+              </p>
+            </div>
+          </div>
 
           <label className="space-y-2">
             <span className="text-sm font-semibold text-foreground">Jenis Tagihan</span>
@@ -817,16 +857,22 @@ export function ReimburstAddonPanel({ data }: ReimburstAddonPanelProps) {
           </div>
         </form>
 
-        <section className="ui-panel p-5 md:p-6">
+        <section className="ui-panel min-w-0 p-5 md:p-6">
           <div className="border-b border-line/80 pb-5">
-            <div className="ui-pill w-fit">Riwayat Saya</div>
-            <h2 className="mt-4 text-[1.45rem] font-extrabold tracking-[-0.03em] text-foreground">
-              Submission Reimburst & Add On
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-muted">
-              Riwayat ini hanya menampilkan submission milik akun {data.userName}. Status Telegram
-              membantu melihat apakah notifikasi sudah sempat terkirim.
-            </p>
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-pending/10 text-pending">
+                <FileClock aria-hidden="true" size={20} />
+              </span>
+              <div className="min-w-0">
+                <div className="ui-pill w-fit">Riwayat Saya</div>
+                <h2 className="mt-3 text-[1.35rem] font-extrabold tracking-[-0.03em] text-foreground">
+                  Submission Reimburst & Add On
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  Riwayat milik {data.userName}. Status Telegram menunjukkan pengiriman notifikasi.
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="pt-5">
