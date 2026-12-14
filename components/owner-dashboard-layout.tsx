@@ -85,7 +85,7 @@ function OwnerNavigationLink({
     <Link
       className={`button-press group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
         active
-          ? "bg-[#d8e8ec] text-[#17394d] shadow-[0_8px_18px_rgba(3,24,36,0.22)]"
+          ? "bg-[#d8e8ec] text-[#17394d] shadow-[7px_7px_16px_rgba(3,24,36,0.28),inset_0_1px_0_rgba(255,255,255,0.75)]"
           : "text-[#c5d7de] hover:bg-white/8 hover:text-white"
       } ${nested && !collapsed ? "ml-3" : ""} ${collapsed ? "justify-center" : ""}`}
       href={item.href}
@@ -131,7 +131,7 @@ function OwnerSidebar({
     <aside
       className={`ui-sidebar flex h-full flex-col ${
         mobile ? "w-[min(86vw,320px)]" : collapsed ? "w-[88px]" : "w-[252px]"
-      }`}
+      } ${mobile ? "rounded-r-3xl" : "rounded-3xl"}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-white/10 p-4">
         <div className={`min-w-0 ${collapsed && !mobile ? "hidden" : ""}`}>
@@ -250,7 +250,7 @@ export function OwnerDashboardLayout({
   return (
     <main className="ui-dashboard-canvas min-h-screen pb-20 lg:pb-0">
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="sticky top-0 z-40 hidden h-screen lg:block">
+        <div className="sticky top-0 z-40 hidden h-screen p-3 pr-0 lg:block">
           <OwnerSidebar
             activeNavigationHref={activeNavigationHref}
             collapsed={collapsed}
@@ -275,9 +275,9 @@ export function OwnerDashboardLayout({
           </div>
         ) : null}
 
-        <div className="min-w-0 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+        <div className="min-w-0 px-3 py-3 sm:px-5 lg:px-7 lg:py-5">
           <div className="mx-auto w-full max-w-[1800px] space-y-5">
-            <header className="ui-panel p-4 md:p-5">
+            <header className="ui-panel ui-workspace-header p-4 md:p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex items-center gap-3">
@@ -289,16 +289,19 @@ export function OwnerDashboardLayout({
                     >
                       <Menu aria-hidden="true" size={20} />
                     </button>
+                    <span className="ui-icon-tile hidden h-12 w-12 sm:inline-flex">
+                      <LayoutDashboard aria-hidden="true" size={21} strokeWidth={2} />
+                    </span>
                     <div>
                       <p className="font-mono text-xs uppercase text-muted">
                         Ruang kerja owner
                       </p>
-                      <h1 className="mt-1 text-[2rem] font-extrabold text-foreground md:text-[2.5rem]">
+                      <h1 className="mt-1 text-[1.75rem] font-extrabold text-foreground md:text-[2.1rem]">
                         {headerTitle}
                       </h1>
                     </div>
                   </div>
-                  <p className="mt-3 max-w-5xl text-sm leading-7 text-muted md:text-[0.96rem]">
+                  <p className="mt-3 max-w-5xl text-sm leading-6 text-muted md:text-[0.94rem]">
                     {description}
                   </p>
                 </div>

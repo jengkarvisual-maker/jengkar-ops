@@ -133,7 +133,10 @@ function CardSection({ children, title, description }: { children: ReactNode; ti
   return (
     <section className="ui-panel p-4 md:p-5">
       <div className="flex flex-col gap-2 border-b border-line/80 pb-4">
-        <h2 className="text-[1.45rem] font-extrabold text-foreground md:text-[1.6rem]">{title}</h2>
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-8 w-1 rounded-full bg-accent" />
+          <h2 className="text-[1.3rem] font-extrabold text-foreground md:text-[1.45rem]">{title}</h2>
+        </div>
         {description ? <p className="max-w-4xl text-sm leading-6 text-muted">{description}</p> : null}
       </div>
       <div className="pt-4">{children}</div>
@@ -165,15 +168,15 @@ function StatCard({ label, value, description, tone = "default" }: { label: stri
   const ToneIcon = tone === "success" ? CheckCircle2 : tone === "warning" ? AlertCircle : tone === "pending" ? Clock3 : Sparkles;
 
   return (
-    <article className="ui-card min-h-[154px] p-4 md:p-5">
+    <article className="ui-card ui-metric-card min-h-[142px] p-3 md:min-h-[150px] md:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${toneClass(tone)}`}>{label}</div>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${toneClass(tone)}`}>
+        <span className={`ui-icon-tile flex h-10 w-10 shrink-0 ${toneClass(tone)}`}>
           <ToneIcon aria-hidden="true" size={17} strokeWidth={2} />
         </span>
       </div>
-      <p className="mt-3 text-[1.85rem] font-extrabold text-foreground">{value}</p>
-      <p className="mt-1.5 text-sm leading-6 text-muted">{description}</p>
+      <p className="mt-3 text-[1.6rem] font-extrabold text-foreground md:text-[1.85rem]">{value}</p>
+      <p className="mt-1.5 text-xs leading-5 text-muted md:text-sm md:leading-6">{description}</p>
     </article>
   );
 }
@@ -2077,7 +2080,7 @@ function OwnerPanel({ data }: { data: OwnerDashboardData }) {
 
       {isDailyTab ? (
         <>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <section className="ui-metric-grid grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5">
             <StatCard description="Jumlah user aktif di dalam aplikasi KPI." label="Total tim" value={String(data.teamSize)} />
             <StatCard description="Karyawan yang check-in tepat waktu hari ini." label="On time" tone="success" value={String(data.attendanceSummary.onTime)} />
             <StatCard description="Karyawan yang melewati jam check-in 09:00." label="Terlambat" tone="warning" value={String(data.attendanceSummary.late)} />
