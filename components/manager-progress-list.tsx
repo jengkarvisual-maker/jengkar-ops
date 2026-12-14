@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { BriefcaseBusiness, CalendarDays, ChevronRight, UserRound } from "lucide-react";
 
 import {
   cancelProgressAction,
@@ -312,13 +313,16 @@ function getProgressStatuses(row: ManagerProgressItem) {
 function ProgressSummaryCard({
   label,
   value,
+  icon: Icon,
 }: {
   label: string;
   value: string;
+  icon?: typeof CalendarDays;
 }) {
   return (
-    <div className="rounded-[18px] border border-line bg-white px-3 py-3">
-      <p className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-muted">
+    <div className="rounded-xl border border-line bg-panel/80 px-3 py-3">
+      <p className="flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase text-muted">
+        {Icon ? <Icon aria-hidden="true" size={13} /> : null}
         {label}
       </p>
       <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
@@ -681,7 +685,7 @@ export function ManagerProgressList({
 
   return (
     <div className="space-y-4">
-      <div className="ui-surface p-4 md:p-5">
+      <div className="ui-surface grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:p-5">
         <label className="space-y-2">
           <span className="text-sm font-semibold text-foreground">Pilih karyawan</span>
           <select
@@ -696,7 +700,7 @@ export function ManagerProgressList({
             ))}
           </select>
         </label>
-        <p className="mt-3 text-sm leading-7 text-muted">
+        <p className="rounded-xl border border-accent/15 bg-accent/10 px-3 py-2 text-sm font-semibold text-accent">
           {selectedRows.length} pekerjaan aktif untuk {selectedUser?.name ?? "karyawan terpilih"}.
         </p>
       </div>
@@ -717,7 +721,7 @@ export function ManagerProgressList({
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1440px]:grid-cols-4">
             {selectedRows.map((row) => (
-              <article className="ui-surface flex h-full flex-col p-4 md:p-5" key={row.id}>
+              <article className="ui-surface group flex h-full flex-col overflow-hidden p-4 transition hover:-translate-y-0.5 hover:border-accent/25 hover:shadow-panel md:p-5" key={row.id}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-lg font-semibold text-foreground">{row.pekerjaan}</p>
@@ -738,16 +742,19 @@ export function ManagerProgressList({
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <ProgressSummaryCard label="PIC" value={row.name} />
+                  <ProgressSummaryCard icon={UserRound} label="PIC" value={row.name} />
                   <ProgressSummaryCard
+                    icon={CalendarDays}
                     label="Target selesai"
                     value={formatDate(row.targetSelesai)}
                   />
                   <ProgressSummaryCard
+                    icon={CalendarDays}
                     label="Tanggal mulai"
                     value={formatDate(row.tanggalMulai)}
                   />
                   <ProgressSummaryCard
+                    icon={BriefcaseBusiness}
                     label="Kelompok"
                     value={getJobGroupLabel(row.pekerjaan)}
                   />
@@ -772,14 +779,15 @@ export function ManagerProgressList({
 
                 <div className="mt-5 flex flex-wrap gap-3">
                   <button
-                    className="button-press ui-button-secondary"
+                    className="button-press ui-button-secondary inline-flex w-full items-center justify-between"
                     onClick={() => setOpenRowId(row.id)}
                     ref={(node) => {
                       triggerRefs.current[row.id] = node;
                     }}
                     type="button"
                   >
-                    Lihat detail
+                    <span>Lihat detail</span>
+                    <ChevronRight aria-hidden="true" size={17} />
                   </button>
                 </div>
               </article>

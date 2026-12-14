@@ -14,6 +14,9 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { PlannerCalendarPanel } from "@/components/planner-calendar-panel";
+import type { PlannerCalendarDashboardItem } from "@/types/dashboard";
+
 export const dynamic = "force-dynamic";
 
 type PreviewPageProps = {
@@ -31,6 +34,73 @@ const employeeStats = [
   { label: "Status hari ini", value: "On time", detail: "Check-in 08.43", icon: CheckCircle2 },
   { label: "Worklist", value: "6", detail: "Dapat dikerjakan hari ini", icon: ListChecks },
   { label: "Lembur", value: "3,5 jam", detail: "Disetujui bulan ini", icon: Clock3 },
+];
+
+function previewDate(dayOffset: number) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + dayOffset);
+  return date;
+}
+
+const previewCalendarItems: PlannerCalendarDashboardItem[] = [
+  {
+    id: "preview-agenda-1",
+    externalId: "preview-1",
+    title: "Meeting evaluasi mingguan",
+    brand: "Jengkar Media",
+    brandColor: "#197f8f",
+    eventDate: previewDate(0),
+    startTime: "14.00",
+    endTime: "15.00",
+    location: "Ruang meeting Rumah Jengkar",
+    preparationItems: null,
+    status: "Aktif",
+    opsBriefing: true,
+    opsAssignable: true,
+    isDeleted: false,
+    isCancelled: false,
+    sourceUpdatedAt: previewDate(0),
+    progressCount: 1,
+  },
+  {
+    id: "preview-agenda-2",
+    externalId: "preview-2",
+    title: "Produksi konten Bliss",
+    brand: "Bliss by Puy",
+    brandColor: "#6a667e",
+    eventDate: previewDate(2),
+    startTime: "09.00",
+    endTime: "12.00",
+    location: "Studio Rumah Jengkar",
+    preparationItems: null,
+    status: "Aktif",
+    opsBriefing: true,
+    opsAssignable: true,
+    isDeleted: false,
+    isCancelled: false,
+    sourceUpdatedAt: previewDate(0),
+    progressCount: 0,
+  },
+  {
+    id: "preview-agenda-3",
+    externalId: "preview-3",
+    title: "Review hasil produksi",
+    brand: "The Photoworks",
+    brandColor: "#ba8b5e",
+    eventDate: previewDate(5),
+    startTime: "10.00",
+    endTime: "11.00",
+    location: "Online",
+    preparationItems: null,
+    status: "Aktif",
+    opsBriefing: false,
+    opsAssignable: true,
+    isDeleted: false,
+    isCancelled: false,
+    sourceUpdatedAt: previewDate(0),
+    progressCount: 0,
+  },
 ];
 
 function PreviewStat({ item }: { item: (typeof ownerStats)[number] }) {
@@ -130,6 +200,12 @@ export default async function UiPreviewPage({ searchParams }: PreviewPageProps) 
             <section className={`grid gap-4 sm:grid-cols-2 ${isOwner ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
               {stats.map((item) => <PreviewStat item={item} key={item.label} />)}
             </section>
+
+            <PlannerCalendarPanel
+              description="Preview kalender operasional yang ringkas dan ramah layar handphone."
+              items={previewCalendarItems}
+              liveSync={false}
+            />
 
             <section className="grid gap-5 xl:grid-cols-[1.25fr_0.75fr]">
               <article className="ui-panel p-5">

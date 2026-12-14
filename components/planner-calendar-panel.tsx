@@ -1,6 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  Building2,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  MapPin,
+  X,
+} from "lucide-react";
 
 import { formatDate, formatDateInput, getAppDateParts } from "@/lib/utils";
 import type { PlannerCalendarDashboardItem } from "@/types/dashboard";
@@ -9,6 +18,7 @@ type Props = {
   items: PlannerCalendarDashboardItem[];
   title?: string;
   description?: string;
+  liveSync?: boolean;
 };
 
 type ApiResponse = {
@@ -75,6 +85,7 @@ export function PlannerCalendarPanel({
   items,
   title = "Kalender Planner",
   description = "Agenda dari planner.rumahjengkar.com ditampilkan read-only dari mirror OPS.",
+  liveSync = true,
 }: Props) {
   const [calendarItems, setCalendarItems] = useState(items);
   const [version, setVersion] = useState<string | null>(null);
@@ -87,6 +98,8 @@ export function PlannerCalendarPanel({
   const range = useMemo(() => serializeRange(), []);
 
   useEffect(() => {
+    if (!liveSync) return;
+
     let isMounted = true;
 
     async function fetchCalendar() {
@@ -122,7 +135,7 @@ export function PlannerCalendarPanel({
       isMounted = false;
       window.clearInterval(interval);
     };
-  }, [range.end, range.start, version]);
+  }, [liveSync, range.end, range.start, version]);
 
   const groupedItems = useMemo(() => {
     const rows = new Map<string, PlannerCalendarDashboardItem[]>();
@@ -154,11 +167,16 @@ export function PlannerCalendarPanel({
   }
 
   return (
-    <div className="rounded-[28px] border border-line bg-white p-4 shadow-subtle sm:p-5">
-      <div className="flex flex-col gap-2 border-b border-line pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-lg font-semibold text-foreground">{title}</p>
-          <p className="mt-1 max-w-3xl text-sm text-muted">{description}</p>
+    <section className="ui-panel overflow-hidden p-4 sm:p-5">
+      <div className="flex flex-col gap-3 border-b border-line/80 pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="ui-icon-tile mt-0.5 shrink-0 text-accent">
+            <CalendarDays aria-hidden="true" size={19} strokeWidth={2.1} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-lg font-bold text-foreground">{title}</p>
+            <p className="mt-1 max-w-3xl text-sm text-muted">{description}</p>
+          </div>
         </div>
         <span className="w-fit rounded-full border border-success/15 bg-success/10 px-3 py-1 text-xs font-semibold text-success">
           Planner {"->"} OPS
@@ -167,27 +185,27 @@ export function PlannerCalendarPanel({
 
       <div className="mt-4">
         {calendarItems.length ? (
-          <div className="mx-auto max-w-5xl rounded-3xl border border-line bg-muted/20 p-2.5 sm:p-3">
-            <div className="mb-2 flex items-center justify-between gap-3">
+          <div className="mx-auto max-w-4xl rounded-[20px] border border-line/80 bg-surface/65 p-2.5 sm:p-3">
+            <div className="mb-2 flex items-center justify-between gap-3 px-1">
               <button
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-base font-semibold text-foreground sm:h-9 sm:w-9"
+                className="button-press flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-panel text-foreground shadow-subtle transition hover:border-accent/30 hover:text-accent"
                 type="button"
                 onClick={() => moveMonth(-1)}
                 aria-label="Bulan sebelumnya"
               >
-                ‹
+                <ChevronLeft aria-hidden="true" size={18} />
               </button>
               <div className="text-center">
-                <p className="text-sm font-semibold capitalize text-foreground sm:text-base">{monthLabel(visibleMonth)}</p>
+                <p className="text-sm font-bold capitalize text-foreground sm:text-base">{monthLabel(visibleMonth)}</p>
                 <p className="text-xs text-muted">{calendarItems.length} agenda tersinkron</p>
               </div>
               <button
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-white text-base font-semibold text-foreground sm:h-9 sm:w-9"
+                className="button-press flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-panel text-foreground shadow-subtle transition hover:border-accent/30 hover:text-accent"
                 type="button"
                 onClick={() => moveMonth(1)}
                 aria-label="Bulan berikutnya"
               >
-                ›
+                <ChevronRight aria-hidden="true" size={18} />
               </button>
             </div>
             {availableMonthKeys.length > 1 ? (
@@ -196,8 +214,8 @@ export function PlannerCalendarPanel({
                   <button
                     className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
                       key === currentMonthKey
-                        ? "border-foreground bg-foreground text-white"
-                        : "border-line bg-white text-muted"
+                        ? "border-sidebar bg-sidebar text-white"
+                        : "border-line bg-panel text-muted"
                     }`}
                     key={key}
                     type="button"
@@ -211,7 +229,7 @@ export function PlannerCalendarPanel({
                 ))}
               </div>
             ) : null}
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-[0.08em] text-muted sm:gap-1.5 sm:text-[11px]">
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-muted sm:gap-1.5 sm:text-[11px]">
               {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((day) => (
                 <div className="py-1.5" key={day}>{day}</div>
               ))}
@@ -219,7 +237,7 @@ export function PlannerCalendarPanel({
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {monthDays.map((date, index) => {
                 if (!date) {
-                  return <div aria-hidden="true" className="h-14 rounded-xl sm:h-16 lg:h-20" key={`blank-${index}`} />;
+                  return <div aria-hidden="true" className="h-12 rounded-xl sm:h-14 lg:h-16" key={`blank-${index}`} />;
                 }
 
                 const dateKey = formatDateInput(date);
@@ -229,11 +247,11 @@ export function PlannerCalendarPanel({
 
                 return (
                   <button
-                    className={`h-14 overflow-hidden rounded-xl border p-1.5 text-left transition sm:h-16 sm:p-2 lg:h-20 ${
+                    className={`button-press h-12 overflow-hidden rounded-xl border p-1.5 text-left transition sm:h-14 sm:p-2 lg:h-16 ${
                       hasItems
-                        ? "border-foreground/15 bg-white hover:border-foreground/35"
-                        : "border-line bg-white/60 text-muted"
-                    } ${isToday ? "ring-2 ring-foreground/15" : ""}`}
+                        ? "border-accent/20 bg-panel shadow-subtle hover:border-accent/45"
+                        : "border-line/80 bg-panel/60 text-muted"
+                    } ${isToday ? "ring-2 ring-accent/25" : ""}`}
                     key={dateKey}
                     type="button"
                     onClick={() => setSelectedDateKey(dateKey)}
@@ -241,7 +259,7 @@ export function PlannerCalendarPanel({
                     <span className={`block text-xs font-semibold ${hasItems ? "text-foreground" : "text-muted"}`}>
                       {date.getUTCDate()}
                     </span>
-                    <span className="mt-1 flex max-h-7 flex-wrap gap-0.5 overflow-hidden sm:gap-1">
+                    <span className="mt-1 flex max-h-5 flex-wrap gap-0.5 overflow-hidden sm:gap-1">
                       {dayItems.slice(0, 10).map((item) => (
                         <span
                           aria-hidden="true"
@@ -254,11 +272,6 @@ export function PlannerCalendarPanel({
                         <span className="text-[9px] font-semibold text-muted">+{dayItems.length - 10}</span>
                       ) : null}
                     </span>
-                    {hasItems ? (
-                      <span className="mt-1 hidden truncate text-[10px] text-muted lg:block">
-                        {dayItems.length} agenda
-                      </span>
-                    ) : null}
                   </button>
                 );
               })}
@@ -272,27 +285,28 @@ export function PlannerCalendarPanel({
       </div>
 
       {selectedDateKey ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-3 sm:items-center sm:p-4">
-          <div className="max-h-[82vh] w-full max-w-2xl overflow-hidden rounded-[28px] bg-white shadow-xl">
-            <div className="flex items-start justify-between gap-3 border-b border-line p-5">
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-sidebar/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-hidden rounded-t-[24px] border border-line bg-panel shadow-xl sm:rounded-[24px]">
+            <div className="flex items-start justify-between gap-3 border-b border-line bg-surface/60 p-4 sm:p-5">
               <div>
-                <p className="text-lg font-semibold text-foreground">
+                <p className="text-lg font-bold text-foreground">
                   {selectedDate ? formatDate(selectedDate) : "Detail agenda"}
                 </p>
                 <p className="mt-1 text-sm text-muted">{selectedDayItems.length} agenda pada tanggal ini</p>
               </div>
               <button
-                className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-foreground"
+                aria-label="Tutup detail agenda"
+                className="button-press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-panel text-foreground"
                 type="button"
                 onClick={() => setSelectedDateKey(null)}
               >
-                Tutup
+                <X aria-hidden="true" size={18} />
               </button>
             </div>
             <div className="max-h-[62vh] space-y-3 overflow-y-auto p-4 sm:p-5">
               {selectedDayItems.length ? (
                 selectedDayItems.map((item) => (
-                  <article className="rounded-3xl border border-line bg-white p-4" key={item.id}>
+                  <article className="rounded-[18px] border border-line bg-surface/60 p-4" key={item.id}>
                     <div className="flex gap-3">
                       <span
                         aria-hidden="true"
@@ -301,12 +315,17 @@ export function PlannerCalendarPanel({
                       />
                       <div className="min-w-0 flex-1">
                         <p className="break-words text-base font-semibold text-foreground">{item.title}</p>
-                        <p className="mt-1 text-sm text-muted">
+                        <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+                          <Clock3 aria-hidden="true" className="shrink-0" size={15} />
                           {[item.startTime, item.endTime].filter(Boolean).join(" - ") || "Jam belum diisi"}
                         </p>
-                        <p className="mt-1 text-sm text-muted">{item.brand || "Brand belum diisi"}</p>
+                        <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
+                          <Building2 aria-hidden="true" className="shrink-0" size={15} />
+                          {item.brand || "Brand belum diisi"}
+                        </p>
                         {item.location ? (
-                          <p className="mt-2 whitespace-pre-wrap break-words rounded-2xl bg-muted/20 p-3 text-sm text-muted">
+                          <p className="mt-3 flex items-start gap-2 whitespace-pre-wrap break-words rounded-xl border border-line/80 bg-panel p-3 text-sm text-muted">
+                            <MapPin aria-hidden="true" className="mt-0.5 shrink-0" size={15} />
                             {item.location}
                           </p>
                         ) : null}
@@ -323,6 +342,6 @@ export function PlannerCalendarPanel({
           </div>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }
