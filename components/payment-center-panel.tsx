@@ -3,6 +3,14 @@
 import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
+import {
+  Banknote,
+  CheckCircle2,
+  Clock3,
+  ReceiptText,
+  UsersRound,
+  WalletCards,
+} from "lucide-react";
 
 import { createWeeklyPaymentReceiptAction } from "@/app/payments/actions";
 import type {
@@ -72,12 +80,29 @@ function SummaryLine({ label, value }: { label: string; value: string }) {
   );
 }
 
-function StatCard({ label, value, description }: { label: string; value: string; description: string }) {
+function StatCard({
+  label,
+  value,
+  description,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  description: string;
+  icon: typeof UsersRound;
+}) {
   return (
-    <article className="rounded-[22px] border border-line bg-white p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">{label}</p>
-      <p className="mt-2 text-[1.55rem] font-extrabold tracking-[-0.04em] text-foreground">{value}</p>
-      <p className="mt-1 text-xs leading-5 text-muted">{description}</p>
+    <article className="rounded-[22px] border border-line bg-white p-4 shadow-[0_12px_30px_rgba(31,54,76,0.04)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">{label}</p>
+          <p className="mt-2 break-words text-[1.45rem] font-extrabold tracking-[-0.04em] text-foreground">{value}</p>
+        </div>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent">
+          <Icon aria-hidden="true" size={18} strokeWidth={2.2} />
+        </span>
+      </div>
+      <p className="mt-2 text-xs leading-5 text-muted">{description}</p>
     </article>
   );
 }
@@ -434,13 +459,13 @@ export function PaymentCenterPanel({ data }: PaymentCenterPanelProps) {
     <div className="space-y-4">
       <FilterForm data={data} />
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-        <StatCard description="Karyawan dengan tagihan pada filter ini." label="Karyawan" value={`${data.stats.employeeCount}`} />
-        <StatCard description="Tidak punya masalah pada item aktif." label="Siap dibayar" value={`${data.stats.readyEmployeeCount}`} />
-        <StatCard description="Total item Reimburst siap bayar." label="Reimburst" value={formatCurrency(data.stats.reimbursementUnpaidTotal)} />
-        <StatCard description="Total item Add-On siap bayar." label="Add-On" value={formatCurrency(data.stats.addonUnpaidTotal)} />
-        <StatCard description="Nominal lembur approved siap bayar." label="Lembur" value={formatCurrency(data.stats.approvedOvertimeTotal)} />
-        <StatCard description={`${data.stats.processedEmployeeCount} tanda terima dalam periode terkait.`} label="Transfer sementara" value={formatCurrency(data.stats.temporaryTransferTotal)} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <StatCard description="Karyawan dengan tagihan pada filter ini." icon={UsersRound} label="Karyawan" value={`${data.stats.employeeCount}`} />
+        <StatCard description="Tidak punya masalah pada item aktif." icon={CheckCircle2} label="Siap dibayar" value={`${data.stats.readyEmployeeCount}`} />
+        <StatCard description="Total item Reimburst siap bayar." icon={ReceiptText} label="Reimburst" value={formatCurrency(data.stats.reimbursementUnpaidTotal)} />
+        <StatCard description="Total item Add-On siap bayar." icon={WalletCards} label="Add-On" value={formatCurrency(data.stats.addonUnpaidTotal)} />
+        <StatCard description="Nominal lembur approved siap bayar." icon={Clock3} label="Lembur" value={formatCurrency(data.stats.approvedOvertimeTotal)} />
+        <StatCard description={`${data.stats.processedEmployeeCount} tanda terima dalam periode terkait.`} icon={Banknote} label="Transfer sementara" value={formatCurrency(data.stats.temporaryTransferTotal)} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,0.68fr)_minmax(320px,0.32fr)] xl:items-start">
@@ -479,7 +504,7 @@ export function PaymentCenterPanel({ data }: PaymentCenterPanelProps) {
         </section>
 
         <aside className="space-y-3 xl:sticky xl:top-4">
-          <article className="rounded-[24px] border border-line bg-white p-4 md:p-5">
+          <article className="rounded-[24px] border border-line bg-white p-4 shadow-[0_18px_40px_rgba(31,54,76,0.06)] md:p-5">
             {activeGroup ? (
               <>
                 <div className="flex items-start justify-between gap-3">
@@ -489,14 +514,19 @@ export function PaymentCenterPanel({ data }: PaymentCenterPanelProps) {
                   </div>
                   <PaymentStatusBadge label={activeGroup.statusLabel} tone={activeGroup.statusTone} />
                 </div>
-                <div className="mt-4 rounded-[20px] border border-line bg-surface p-4">
+                <div className="mt-4 rounded-[20px] border border-accent/15 bg-accent/5 p-4">
                   <SummaryLine label="Periode" value={data.periodLabel} />
                   <SummaryLine label="Item terpilih" value={`${selectedItems.length} item`} />
                   <SummaryLine label="Total Reimburst" value={formatCurrency(selectedItems.filter((item) => item.type === "REIMBURSEMENT").reduce((sum, item) => sum + item.amount, 0))} />
                   <SummaryLine label="Total Add-On" value={formatCurrency(selectedItems.filter((item) => item.type === "ADD_ON").reduce((sum, item) => sum + item.amount, 0))} />
                   <SummaryLine label="Durasi lembur" value={formatMinutes(selectedItems.filter((item) => item.type === "OVERTIME").reduce((sum, item) => sum + (item.overtimeMinutes ?? 0), 0))} />
                   <SummaryLine label="Nominal lembur" value={formatCurrency(selectedItems.filter((item) => item.type === "OVERTIME").reduce((sum, item) => sum + item.amount, 0))} />
-                  <SummaryLine label="Total transfer" value={formatCurrency(selectedTotal)} />
+                  <div className="mt-2 rounded-2xl bg-foreground px-4 py-3 text-white">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-sm font-semibold text-white/75">Total transfer</span>
+                      <span className="text-right text-lg font-extrabold tracking-[-0.03em]">{formatCurrency(selectedTotal)}</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="mt-4 rounded-[20px] border border-line bg-surface p-4">

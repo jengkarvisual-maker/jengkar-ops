@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Banknote, CalendarCheck2, ChartNoAxesCombined, Clock3, Download } from "lucide-react";
 
 import { FormSubmitButton } from "@/components/form-submit-button";
 import { formatCurrency, formatHours, formatScore } from "@/lib/utils";
@@ -64,6 +65,28 @@ function MoneyField({
       />
       <p className="text-xs text-muted">{helper ?? formatCurrency(value)}</p>
     </label>
+  );
+}
+
+function SectionHeading({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: typeof Banknote;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent">
+        <Icon aria-hidden="true" size={18} strokeWidth={2.2} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="mt-1 text-sm leading-6 text-muted">{description}</p>
+      </div>
+    </div>
   );
 }
 
@@ -179,14 +202,13 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
         />
       ) : (
         <>
-          <section className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
             <article className="ui-card p-4 md:p-5">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Gaji Pokok / Upah Harian</p>
-                <p className="text-sm leading-6 text-muted">
-                  Jika skema sudah dikonfigurasi, sistem mengisi otomatis dari histori kompensasi.
-                </p>
-              </div>
+              <SectionHeading
+                description="Terisi otomatis dari histori kompensasi yang aktif."
+                icon={Banknote}
+                title="Gaji Pokok / Upah Harian"
+              />
               <div className="mt-4">
                 {data.earningSummary ? (
                   <div className="mb-4 rounded-[18px] border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
@@ -208,12 +230,11 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
             </article>
 
             <article className="ui-card p-4 md:p-5">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Uang Lembur</p>
-                <p className="text-sm leading-6 text-muted">
-                  Total jam lembur diambil dari data absensi existing pada {data.selectedMonthLabel}.
-                </p>
-              </div>
+              <SectionHeading
+                description={`Mengikuti data absensi pada ${data.selectedMonthLabel}.`}
+                icon={Clock3}
+                title="Uang Lembur"
+              />
               <div className="mt-4 space-y-3">
                 <SummaryRow label="Total jam lembur" value={formatHours(data.overtimeTotalHours)} />
                 <MoneyField
@@ -227,12 +248,11 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
             </article>
 
             <article className="ui-card p-4 md:p-5">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Bonus KPI</p>
-                <p className="text-sm leading-6 text-muted">
-                  Bonus memakai logic yang sama dengan simulasi uang per karyawan pada periode bulan terpilih.
-                </p>
-              </div>
+              <SectionHeading
+                description="Mengikuti simulasi bonus pada periode terpilih."
+                icon={ChartNoAxesCombined}
+                title="Bonus KPI"
+              />
               <div className="mt-4 space-y-3">
                 <SummaryRow label="Bonus KPI" strong value={formatCurrency(data.bonusKpi)} />
                 <SummaryRow
@@ -248,12 +268,11 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
             </article>
 
             <article className="ui-card p-4 md:p-5">
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-foreground">Fee Omzet</p>
-                <p className="text-sm leading-6 text-muted">
-                  Sementara diisi manual. Sistem menghitung 10% dari omzet bulan terpilih.
-                </p>
-              </div>
+              <SectionHeading
+                description="Diisi manual dan dihitung 10% dari omzet bulan terpilih."
+                icon={CalendarCheck2}
+                title="Fee Omzet"
+              />
               <div className="mt-4 space-y-3">
                 <MoneyField
                   helper={`Fee omzet 10%: ${formatCurrency(revenueFee)}`}
@@ -266,7 +285,7 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
             </article>
           </section>
 
-          <section className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+          <section className="grid gap-4 xl:grid-cols-[minmax(0,0.82fr)_minmax(360px,1.18fr)] xl:items-start">
             <div className="space-y-4">
               <article className="ui-card p-4 md:p-5">
                 <h2 className="text-lg font-semibold text-foreground">Rekap Absensi Bulanan</h2>
@@ -294,7 +313,15 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
                 </div>
               </article>
 
-              <article className="ui-panel p-5 md:p-6">
+            </div>
+
+            <article className="ui-panel overflow-hidden p-0 shadow-[0_22px_50px_rgba(31,54,76,0.08)] xl:sticky xl:top-4">
+              <div className="bg-foreground px-5 py-6 text-white md:px-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/60">Estimasi Transfer Gaji</p>
+                <p className="mt-2 text-[2rem] font-extrabold tracking-[-0.05em]">{formatCurrency(salaryTransferEstimate)}</p>
+                <p className="mt-1 text-sm text-white/65">{data.selectedUserName} - {data.selectedMonthLabel}</p>
+              </div>
+              <div className="p-5 md:p-6">
                 <div className="border-b border-line/80 pb-5">
                   <h2 className="text-[1.4rem] font-extrabold tracking-[-0.03em] text-foreground">Ringkasan Total Gaji</h2>
                   <p className="mt-2 text-sm leading-6 text-muted">
@@ -325,11 +352,12 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
                 </p>
                 <div className="mt-5 flex flex-col gap-3">
                   <button
-                    className="ui-button-primary button-press disabled:cursor-not-allowed disabled:opacity-50"
+                    className="ui-button-primary button-press inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                     disabled={!canExport}
                     onClick={handleExportPdf}
                     type="button"
                   >
+                    <Download aria-hidden="true" size={17} />
                     {isExporting ? "Membuat PDF..." : "Export Slip Gaji PDF"}
                   </button>
                   {!data.selectedMonthKey || !data.selectedUserId ? (
@@ -339,8 +367,8 @@ export function SlipGajiPanelClient({ teamUsers, data }: SlipGajiPanelClientProp
                   ) : null}
                   {exportError ? <p className="text-xs text-warning">{exportError}</p> : null}
                 </div>
-              </article>
-            </div>
+              </div>
+            </article>
           </section>
         </>
       )}
