@@ -1,6 +1,7 @@
 ﻿import type { ReactNode } from "react";
 import { AttendanceOvertimeStatus, AttendanceStatus, StopCardStatus } from "@prisma/client";
 import Link from "next/link";
+import { AlertCircle, CheckCircle2, Clock3, Sparkles } from "lucide-react";
 
 import {
   createProgressFromPlannerAction,
@@ -132,8 +133,8 @@ function CardSection({ children, title, description }: { children: ReactNode; ti
   return (
     <section className="ui-panel p-4 md:p-5">
       <div className="flex flex-col gap-2 border-b border-line/80 pb-4">
-        <h2 className="text-[1.7rem] font-extrabold tracking-[-0.03em] text-foreground">{title}</h2>
-        {description ? <p className="text-sm leading-7 text-muted">{description}</p> : null}
+        <h2 className="text-[1.45rem] font-extrabold text-foreground md:text-[1.6rem]">{title}</h2>
+        {description ? <p className="max-w-4xl text-sm leading-6 text-muted">{description}</p> : null}
       </div>
       <div className="pt-4">{children}</div>
     </section>
@@ -161,10 +162,17 @@ function TitleStatusChip({
 }
 
 function StatCard({ label, value, description, tone = "default" }: { label: string; value: string; description: string; tone?: "default" | "success" | "warning" | "pending" }) {
+  const ToneIcon = tone === "success" ? CheckCircle2 : tone === "warning" ? AlertCircle : tone === "pending" ? Clock3 : Sparkles;
+
   return (
-    <article className="ui-card p-4 md:p-5">
-      <div className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${toneClass(tone)}`}>{label}</div>
-      <p className="mt-3 text-[2rem] font-extrabold tracking-[-0.04em] text-foreground">{value}</p>
+    <article className="ui-card min-h-[154px] p-4 md:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${toneClass(tone)}`}>{label}</div>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${toneClass(tone)}`}>
+          <ToneIcon aria-hidden="true" size={17} strokeWidth={2} />
+        </span>
+      </div>
+      <p className="mt-3 text-[1.85rem] font-extrabold text-foreground">{value}</p>
       <p className="mt-1.5 text-sm leading-6 text-muted">{description}</p>
     </article>
   );

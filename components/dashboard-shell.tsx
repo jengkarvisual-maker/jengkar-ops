@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { EmployeePersonalityType, UserRole } from "@prisma/client";
+import { CircleUserRound, Settings2 } from "lucide-react";
 
 import { SignOutButton } from "@/components/sign-out-button";
 import { OwnerDashboardLayout } from "@/components/owner-dashboard-layout";
@@ -91,23 +92,28 @@ export function DashboardShell({
     );
   }
 
+  const userInitials = user.name
+    .split(" ")
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("")
+    .toUpperCase();
+
   return (
-    <main className="ui-page-shell">
+    <main className="ui-page-shell ui-dashboard-canvas pb-24 sm:pb-6">
       <ScrollPositionKeeper />
       <div
         className={`ui-page-container space-y-4 ${isOwner ? "xl:max-w-[1480px] 2xl:max-w-[1600px]" : ""}`}
       >
-        <header className={`ui-panel ${isOwner ? "p-4 md:p-5" : "p-5 md:p-6"}`}>
+        <header className={`ui-dashboard-hero rounded-[20px] p-5 md:p-6`}>
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="space-y-3">
-              <div className="ui-pill">
-                {APP_NAME}
-              </div>
+              <div className="ui-pill">{APP_NAME}</div>
               <div>
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                  Dashboard internal
+                <p className="font-mono text-xs uppercase text-muted">
+                  Ruang kerja {getRoleLabel(user.role)}
                 </p>
-                <h1 className="mt-2 text-[2.2rem] font-extrabold tracking-[-0.04em] text-foreground md:text-[3rem]">
+                <h1 className="mt-2 text-[2.15rem] font-extrabold text-foreground md:text-[2.8rem]">
                   {title}
                 </h1>
                 <p className={`mt-3 text-sm leading-7 text-muted md:text-[0.96rem] ${isOwner ? "max-w-4xl" : "max-w-3xl"}`}>
@@ -116,11 +122,16 @@ export function DashboardShell({
               </div>
             </div>
 
-            <div className="ui-surface p-4 lg:min-w-[300px]">
+            <div className="ui-card p-4 lg:min-w-[300px]">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">{user.name}</p>
-                  <p className="mt-1 text-sm text-muted">{user.email}</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#18394d] text-sm font-extrabold text-white">
+                    {userInitials || <CircleUserRound aria-hidden="true" size={20} />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
+                    <p className="mt-1 truncate text-xs text-muted">{user.email}</p>
+                  </div>
                 </div>
                 <div className="ui-pill px-3 py-1 text-[0.68rem] tracking-[0.12em]">
                   {getRoleLabel(user.role)}
@@ -132,6 +143,7 @@ export function DashboardShell({
                     className="button-press ui-button-secondary"
                     href={profileActionLink.href}
                   >
+                    <Settings2 aria-hidden="true" className="mr-2" size={16} />
                     {profileActionLink.label}
                   </Link>
                 ) : null}
@@ -149,13 +161,13 @@ export function DashboardShell({
           </section>
         ) : null}
 
-        <section className="ui-panel p-4 md:p-5">
+        <section className="ui-panel p-2 md:p-3">
           <div className="w-full overflow-hidden">
             <div
               className={
                 isEmployee
-                  ? "grid w-full grid-cols-2 gap-1 rounded-[24px] border border-line bg-[#f7f7f8] p-1 sm:grid-cols-5"
-                  : "grid w-full grid-cols-2 gap-1 rounded-[24px] border border-line bg-[#f7f7f8] p-1 md:grid-cols-4"
+                  ? "grid w-full grid-cols-2 gap-1 rounded-[14px] bg-[#d4e2e7] p-1 sm:grid-cols-5"
+                  : "grid w-full grid-cols-2 gap-1 rounded-[14px] bg-[#d4e2e7] p-1 md:grid-cols-4"
               }
             >
               {navigationItems.map((item) => {
@@ -163,11 +175,11 @@ export function DashboardShell({
 
                 return (
                   <Link
-                    className={`button-press inline-flex min-h-11 w-full items-center justify-center rounded-full px-2 text-center font-semibold leading-tight transition sm:px-4 ${
+                    className={`button-press inline-flex min-h-11 w-full items-center justify-center rounded-[10px] px-2 text-center font-semibold leading-tight transition sm:px-4 ${
                       isEmployee ? "text-[0.72rem] sm:text-sm" : "text-[0.78rem] sm:text-sm"
                     } ${
                       isActive
-                        ? "bg-foreground text-white shadow-[0_8px_18px_rgba(17,17,17,0.14)]"
+                        ? "bg-[#18394d] text-white shadow-[0_8px_18px_rgba(24,57,77,0.2)]"
                         : "text-foreground/70 hover:text-foreground"
                     }`}
                     href={item.href}

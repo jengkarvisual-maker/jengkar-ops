@@ -3,6 +3,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
+import {
+  Banknote,
+  BarChart3,
+  BriefcaseBusiness,
+  CalendarCheck2,
+  ChevronLeft,
+  ChevronRight,
+  CircleDollarSign,
+  Clock3,
+  LayoutDashboard,
+  Menu,
+  ReceiptText,
+  Settings,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
 import { SignOutButton } from "@/components/sign-out-button";
 import { APP_NAME } from "@/lib/constants";
@@ -28,22 +44,22 @@ type OwnerNavItem = {
   href: string;
   label: string;
   shortLabel: string;
-  icon: string;
+  icon: LucideIcon;
   tab?: OwnerDashboardTab;
 };
 
 const dashboardItems: OwnerNavItem[] = [
-  { href: "/dashboard?tab=daily", label: "Daily", shortLabel: "D", icon: "D", tab: "daily" },
-  { href: "/dashboard?tab=addon", label: "Lembur", shortLabel: "L", icon: "L", tab: "addon" },
-  { href: "/dashboard?tab=kpi", label: "KPI", shortLabel: "K", icon: "K", tab: "kpi" },
-  { href: "/dashboard?tab=slip", label: "Slip Gaji", shortLabel: "S", icon: "S", tab: "slip" },
-  { href: "/dashboard?tab=sales-marketing", label: "Sales & Marketing", shortLabel: "SM", icon: "SM", tab: "sales-marketing" },
+  { href: "/dashboard?tab=daily", label: "Daily", shortLabel: "D", icon: CalendarCheck2, tab: "daily" },
+  { href: "/dashboard?tab=addon", label: "Lembur", shortLabel: "L", icon: Clock3, tab: "addon" },
+  { href: "/dashboard?tab=kpi", label: "KPI", shortLabel: "K", icon: BarChart3, tab: "kpi" },
+  { href: "/dashboard?tab=slip", label: "Slip Gaji", shortLabel: "S", icon: ReceiptText, tab: "slip" },
+  { href: "/dashboard?tab=sales-marketing", label: "Sales & Marketing", shortLabel: "SM", icon: BriefcaseBusiness, tab: "sales-marketing" },
 ];
 
 const mainItems: OwnerNavItem[] = [
-  { href: "/reimburst-addon", label: "Reimburst & Add On", shortLabel: "R", icon: "R" },
-  { href: "/payments", label: "Pembayaran", shortLabel: "P", icon: "P" },
-  { href: "/settings", label: "Pengaturan", shortLabel: "G", icon: "G" },
+  { href: "/reimburst-addon", label: "Reimburst & Add On", shortLabel: "R", icon: CircleDollarSign },
+  { href: "/payments", label: "Pembayaran", shortLabel: "P", icon: Banknote },
+  { href: "/settings", label: "Pengaturan", shortLabel: "G", icon: Settings },
 ];
 
 function isMainActive(item: OwnerNavItem, activeNavigationHref?: string) {
@@ -63,31 +79,28 @@ function OwnerNavigationLink({
   nested?: boolean;
   onNavigate?: () => void;
 }) {
+  const Icon = item.icon;
+
   return (
     <Link
-      className={`button-press group flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition ${
+      className={`button-press group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${
         active
-          ? "bg-foreground text-white shadow-[0_8px_18px_rgba(17,17,17,0.14)]"
-          : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
+          ? "bg-[#d8e8ec] text-[#17394d] shadow-[0_8px_18px_rgba(3,24,36,0.22)]"
+          : "text-[#c5d7de] hover:bg-white/8 hover:text-white"
       } ${nested && !collapsed ? "ml-3" : ""} ${collapsed ? "justify-center" : ""}`}
       href={item.href}
       onClick={onNavigate}
-      style={active ? { color: "#FFFFFF", WebkitTextFillColor: "#FFFFFF" } : undefined}
       title={collapsed ? item.label : undefined}
     >
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
-          active ? "bg-white/15 text-white" : "bg-surface text-foreground"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+          active ? "bg-white/55 text-[#17394d]" : "bg-white/8 text-[#d7e7ec]"
         }`}
-        style={active ? { color: "#FFFFFF", WebkitTextFillColor: "#FFFFFF" } : undefined}
       >
-        {item.icon}
+        <Icon aria-hidden="true" size={17} strokeWidth={2} />
       </span>
       {!collapsed ? (
-        <span
-          className={`min-w-0 truncate ${active ? "text-white" : ""}`}
-          style={active ? { color: "#FFFFFF", WebkitTextFillColor: "#FFFFFF" } : undefined}
-        >
+        <span className="min-w-0 truncate">
           {item.label}
         </span>
       ) : null}
@@ -116,35 +129,35 @@ function OwnerSidebar({
 
   return (
     <aside
-      className={`flex h-full flex-col border-line bg-white ${
-        mobile ? "w-[min(86vw,320px)] border-r" : `${collapsed ? "w-[88px]" : "w-[260px]"} border-r`
+      className={`ui-sidebar flex h-full flex-col ${
+        mobile ? "w-[min(86vw,320px)]" : collapsed ? "w-[88px]" : "w-[252px]"
       }`}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-line p-4">
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 p-4">
         <div className={`min-w-0 ${collapsed && !mobile ? "hidden" : ""}`}>
-          <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-muted">
+          <p className="font-mono text-[0.7rem] font-semibold uppercase text-[#aac0ca]">
             {APP_NAME}
           </p>
-          <p className="mt-1 truncate text-lg font-extrabold tracking-[-0.04em] text-foreground">
+          <p className="mt-1 truncate text-lg font-extrabold text-white">
             Owner
           </p>
         </div>
         {mobile ? (
           <button
-            className="button-press flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-lg font-semibold"
+            className="button-press flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-white"
             onClick={onClose}
             type="button"
           >
-            x
+            <X aria-hidden="true" size={18} />
           </button>
         ) : (
           <button
-            className="button-press hidden h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-sm font-bold lg:flex"
+            className="button-press hidden h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/8 text-white lg:flex"
             onClick={() => setCollapsed?.(!collapsed)}
             title={collapsed ? "Perbesar sidebar" : "Perkecil sidebar"}
             type="button"
           >
-            {collapsed ? ">" : "<"}
+            {collapsed ? <ChevronRight aria-hidden="true" size={18} /> : <ChevronLeft aria-hidden="true" size={18} />}
           </button>
         )}
       </div>
@@ -154,7 +167,7 @@ function OwnerSidebar({
           <OwnerNavigationLink
             active={dashboardActive}
             collapsed={collapsed && !mobile}
-            item={{ href: "/dashboard?tab=daily", label: "Dashboard", shortLabel: "D", icon: "D" }}
+            item={{ href: "/dashboard?tab=daily", label: "Dashboard", shortLabel: "D", icon: LayoutDashboard }}
             onNavigate={onClose}
           />
           {(!collapsed || mobile || dashboardActive) ? (
@@ -186,20 +199,20 @@ function OwnerSidebar({
         </div>
       </nav>
 
-      <div className="border-t border-line p-3">
-        <div className={`rounded-3xl border border-line bg-surface p-3 ${collapsed && !mobile ? "text-center" : ""}`}>
-          <div className={`${collapsed && !mobile ? "mx-auto" : ""} flex h-10 w-10 items-center justify-center rounded-2xl bg-foreground text-sm font-extrabold text-white`}>
+      <div className="border-t border-white/10 p-3">
+        <div className={`rounded-2xl border border-white/10 bg-white/7 p-3 ${collapsed && !mobile ? "text-center" : ""}`}>
+          <div className={`${collapsed && !mobile ? "mx-auto" : ""} flex h-10 w-10 items-center justify-center rounded-xl bg-[#d8e8ec] text-sm font-extrabold text-[#17394d]`}>
             O
           </div>
           {(!collapsed || mobile) ? (
             <div className="mt-3 min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
-              <p className="mt-1 truncate text-xs text-muted">{user.email}</p>
+              <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+              <p className="mt-1 truncate text-xs text-[#aac0ca]">{user.email}</p>
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="ui-pill px-3 py-1 text-[0.65rem] tracking-[0.12em]">Owner</span>
+                <span className="rounded-full bg-white/10 px-3 py-1 text-[0.65rem] font-bold uppercase text-[#d7e7ec]">Owner</span>
               </div>
               <SignOutButton
-                className="button-press mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-full bg-foreground px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                className="button-press mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-[#d8e8ec] px-4 text-sm font-semibold text-[#17394d] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
               />
             </div>
           ) : (
@@ -235,7 +248,7 @@ export function OwnerDashboardLayout({
   }, [activeNavigationHref, ownerDashboardTab, title]);
 
   return (
-    <main className="min-h-screen bg-background">
+    <main className="ui-dashboard-canvas min-h-screen pb-20 lg:pb-0">
       <div className="lg:grid lg:min-h-screen lg:grid-cols-[auto_minmax(0,1fr)]">
         <div className="sticky top-0 z-40 hidden h-screen lg:block">
           <OwnerSidebar
@@ -269,17 +282,18 @@ export function OwnerDashboardLayout({
                 <div className="min-w-0">
                   <div className="flex items-center gap-3">
                     <button
-                      className="button-press flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-xl font-semibold lg:hidden"
+                      aria-label="Buka navigasi"
+                      className="button-press flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-[#f8fbfc] text-xl font-semibold text-foreground lg:hidden"
                       onClick={() => setMobileOpen(true)}
                       type="button"
                     >
-                      =
+                      <Menu aria-hidden="true" size={20} />
                     </button>
                     <div>
-                      <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
-                        Dashboard internal
+                      <p className="font-mono text-xs uppercase text-muted">
+                        Ruang kerja owner
                       </p>
-                      <h1 className="mt-1 text-[2rem] font-extrabold tracking-[-0.04em] text-foreground md:text-[2.5rem]">
+                      <h1 className="mt-1 text-[2rem] font-extrabold text-foreground md:text-[2.5rem]">
                         {headerTitle}
                       </h1>
                     </div>
@@ -307,6 +321,24 @@ export function OwnerDashboardLayout({
           </div>
         </div>
       </div>
+
+      <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 rounded-2xl border border-white/10 bg-[#18394d] p-1.5 shadow-[0_14px_36px_rgba(24,57,77,0.3)] lg:hidden">
+        {[
+          { href: "/dashboard?tab=daily", label: "Daily", icon: CalendarCheck2 },
+          { href: "/dashboard?tab=addon", label: "Lembur", icon: Clock3 },
+          { href: "/payments", label: "Bayar", icon: Banknote },
+          { href: "/settings", label: "Atur", icon: Settings },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeNavigationHref === item.href || (activeNavigationHref === "/dashboard" && item.href.includes(`tab=${ownerDashboardTab}`));
+          return (
+            <Link className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[0.65rem] font-semibold ${active ? "bg-[#d8e8ec] text-[#17394d]" : "text-[#c5d7de]"}`} href={item.href} key={item.href}>
+              <Icon aria-hidden="true" size={17} />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
     </main>
   );
 }
