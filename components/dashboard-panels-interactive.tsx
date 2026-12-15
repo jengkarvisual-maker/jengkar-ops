@@ -1,7 +1,14 @@
 ﻿import type { ReactNode } from "react";
 import { AttendanceOvertimeStatus, AttendanceStatus, StopCardStatus } from "@prisma/client";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Clock3, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Sparkles,
+} from "lucide-react";
 
 import {
   createProgressFromPlannerAction,
@@ -17,6 +24,7 @@ import {
   updateEmployeeProgressAction,
 } from "@/app/dashboard/actions";
 import { AttendanceConfirmationActions } from "@/components/attendance-confirmation-actions";
+import { CollapsibleCardSection } from "@/components/collapsible-card-section";
 import { CompletedProgressRecapClient } from "@/components/completed-progress-recap-client";
 import { DailyWorklistPopup } from "@/components/daily-worklist-popup";
 import { LockKpiMonthForm } from "@/components/lock-kpi-month-form";
@@ -178,6 +186,49 @@ function StatCard({ label, value, description, tone = "default" }: { label: stri
       <p className="mt-3 text-[1.6rem] font-extrabold text-foreground md:text-[1.85rem]">{value}</p>
       <p className="mt-1.5 text-xs leading-5 text-muted md:text-sm md:leading-6">{description}</p>
     </article>
+  );
+}
+
+function OwnerDailyHero({ data }: { data: OwnerDashboardData }) {
+  const attentionCount =
+    data.attendanceSummary.late +
+    data.attendanceReviewSummary.pendingReviewCount +
+    data.attendanceReviewSummary.missingCheckoutCount;
+
+  return (
+    <section className="ui-owner-hero overflow-hidden">
+      <div className="relative z-10 grid gap-5 p-5 md:p-6 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-end">
+        <div className="max-w-3xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-[#d7e8ed]">
+            <CalendarDays aria-hidden="true" size={14} />
+            Ringkasan operasional
+          </span>
+          <h2 className="mt-4 max-w-2xl text-2xl font-extrabold leading-tight text-white md:text-[2rem]">
+            Selamat datang. Fokus hari ini sudah diringkas untuk Anda.
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#c2d7df]">
+            Pantau tim, selesaikan item yang perlu keputusan, lalu buka detail hanya saat dibutuhkan.
+          </p>
+          <a className="button-press mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#8fd1d5] px-5 text-sm font-bold text-[#123443] shadow-[0_10px_20px_rgba(3,24,36,0.25)]" href="#worklist-harian">
+            Buka worklist
+            <ArrowRight aria-hidden="true" size={17} />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <a className="ui-owner-hero-stat" href="/dashboard?tab=addon">
+            <span>Perlu tindakan</span>
+            <strong>{attentionCount}</strong>
+            <small>Lembur, koreksi, dan keterlambatan</small>
+          </a>
+          <a className="ui-owner-hero-stat" href="#worklist-harian">
+            <span>Worklist aktif</span>
+            <strong>{data.openProgressCount}</strong>
+            <small>{data.completedProgressCount} pekerjaan selesai</small>
+          </a>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -2080,39 +2131,47 @@ function OwnerPanel({ data }: { data: OwnerDashboardData }) {
 
       {isDailyTab ? (
         <>
-          <section className="ui-metric-grid grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5">
+          <OwnerDailyHero data={data} />
+
+          <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
             <StatCard description="Jumlah user aktif di dalam aplikasi KPI." label="Total tim" value={String(data.teamSize)} />
-            <StatCard description="Karyawan yang check-in tepat waktu hari ini." label="On time" tone="success" value={String(data.attendanceSummary.onTime)} />
-            <StatCard description="Karyawan yang melewati jam check-in 09:00." label="Terlambat" tone="warning" value={String(data.attendanceSummary.late)} />
-            <StatCard description="Jumlah pekerjaan aktif yang masih berjalan." label="Progress berjalan" tone="pending" value={String(data.openProgressCount)} />
-            <StatCard description="Jumlah pekerjaan yang sudah masuk fase closing." label="Progress selesai" tone="success" value={String(data.completedProgressCount)} />
+            <StatCard description={`${data.attendanceSummary.late} karyawan terlambat hari ini.`} label="On time" tone="success" value={String(data.attendanceSummary.onTime)} />
+            <StatCard description={`${data.completedProgressCount} pekerjaan sudah masuk fase closing.`} label="Progress berjalan" tone="pending" value={String(data.openProgressCount)} />
+            <StatCard description="Item lembur dan koreksi absensi yang menunggu keputusan." label="Perlu verifikasi" tone="warning" value={String(data.attendanceReviewSummary.pendingReviewCount)} />
           </section>
 
           <PlannerCalendarPanel items={data.plannerCalendarItems} />
 
-          <CardSection title="Input progress baru" description="Tab Daily difokuskan untuk operasional harian. Penambahan pekerjaan baru tetap bisa dilakukan dari sini.">
-            <CreateProgressForm dashboardTab="daily" teamUsers={data.teamUsers} />
-          </CardSection>
-
-          <CardSection title="Agenda Planner untuk progress" description="Agenda Planner yang ditandai siap diproses bisa dibuat menjadi progress OPS tanpa mengubah alur Worklist Hari Ini.">
-            <PlannerAssignmentQueue dashboardTab="daily" items={data.plannerCalendarItems} teamUsers={data.teamUsers} />
-          </CardSection>
-
-          <CardSection title="Overview absensi hari ini" description="Menampilkan seluruh karyawan aktif, termasuk yang belum check-in, OFF, sudah check-in, dan sudah check-out.">
-            <AttendanceTable allowPayValueEdit compact maxHeightClass="xl:max-h-[620px]" rows={data.attendanceToday} emptyDescription="Belum ada karyawan aktif yang bisa ditampilkan." />
-          </CardSection>
-
-          <CardSection title="Daily progress berjalan" description="Owner dapat memantau banyak pekerjaan aktif sekaligus, lalu membuka detail yang ingin diedit tanpa memenuhi satu layar penuh.">
+          <CollapsibleCardSection
+            defaultOpen
+            id="worklist-harian"
+            title="Worklist hari ini"
+            description="Pekerjaan aktif tim ditampilkan sebagai pusat kerja utama. Pilih karyawan untuk membuka rincian dan pembaruan status."
+          >
             <ManagerProgressList dashboardTab="daily" layout="grid" rows={serializeProgressRows(data.recentProgress)} teamUsers={data.teamUsers} />
-          </CardSection>
+          </CollapsibleCardSection>
 
-          <CardSection title="Completed work recap" description="Rekap pekerjaan yang sudah closing membantu owner melihat deliverable yang benar-benar selesai.">
+          <section className="grid gap-4 xl:grid-cols-2">
+            <CollapsibleCardSection title="Tambah worklist" description="Buka form ini saat perlu menambahkan pekerjaan baru untuk anggota tim.">
+              <CreateProgressForm dashboardTab="daily" teamUsers={data.teamUsers} />
+            </CollapsibleCardSection>
+
+            <CollapsibleCardSection title="Agenda Planner siap diproses" description="Ubah agenda Planner yang sudah ditandai menjadi progress OPS.">
+              <PlannerAssignmentQueue dashboardTab="daily" items={data.plannerCalendarItems} teamUsers={data.teamUsers} />
+            </CollapsibleCardSection>
+          </section>
+
+          <CollapsibleCardSection title="Absensi hari ini" description="Daftar lengkap status check-in, check-out, OFF, serta karyawan yang belum hadir.">
+            <AttendanceTable allowPayValueEdit compact maxHeightClass="xl:max-h-[620px]" rows={data.attendanceToday} emptyDescription="Belum ada karyawan aktif yang bisa ditampilkan." />
+          </CollapsibleCardSection>
+
+          <CollapsibleCardSection title="Riwayat pekerjaan selesai" description="Rekap deliverable yang sudah closing dan tidak lagi berada di worklist aktif.">
             <CompletedProgressRecap allowDelete rows={data.completedProgressRows} emptyDescription="Belum ada item yang closing. Setelah admin atau owner melakukan closing, ringkasan akan tampil di sini." />
-          </CardSection>
+          </CollapsibleCardSection>
 
-          <CardSection title="STOP CARD masuk" description="Laporan antar karyawan tampil anonim di sini agar owner bisa membaca situasi kantor tanpa melihat identitas pengirim.">
+          <CollapsibleCardSection title="STOP CARD masuk" description="Laporan anonim tim tetap tersedia, tetapi tidak memenuhi dashboard saat tidak sedang diperiksa.">
             <OwnerStopCardList rows={data.stopCards} />
-          </CardSection>
+          </CollapsibleCardSection>
         </>
       ) : null}
 
