@@ -1,17 +1,17 @@
 import { UserRole } from "@prisma/client";
+import { redirect } from "next/navigation";
 
 import { DashboardPanels } from "@/components/dashboard-panels-interactive";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { ROLE_COPY } from "@/lib/constants";
 import { requireAuthenticatedUser } from "@/lib/auth";
-import { hasSalesMarketingAccess } from "@/lib/sales-marketing";
 import {
   getAdminDashboardData,
   getEmployeeDashboardData,
   getOwnerDashboardData,
 } from "@/lib/dashboard";
 import type { OwnerDashboardTab } from "@/types/dashboard";
-type EmployeeDashboardTab = "dashboard" | "progress" | "overtime" | "sales-marketing";
+type EmployeeDashboardTab = "dashboard" | "progress" | "overtime";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -51,7 +51,7 @@ function readOwnerDashboardTab(
   searchParams: Record<string, string | string[] | undefined> | undefined,
 ): OwnerDashboardTab {
   const value = readSingleParam(searchParams, "tab");
-  return value === "addon" || value === "kpi" || value === "slip" || value === "sales-marketing" ? value : "daily";
+  return value === "addon" || value === "kpi" || value === "slip" ? value : "daily";
 }
 
 function readEmployeeDashboardTab(
@@ -59,11 +59,14 @@ function readEmployeeDashboardTab(
 ): EmployeeDashboardTab {
   const value = readSingleParam(searchParams, "employeeTab");
 
-  return value === "progress" || value === "overtime" || value === "sales-marketing" ? value : "dashboard";
+  return value === "progress" || value === "overtime" ? value : "dashboard";
 }
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const user = await requireAuthenticatedUser();
+  if (user.role === UserRole.SALES_PORTAL) {
+    redirect("/sales");
+  }
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const feedback = readFeedback(resolvedSearchParams);
 
@@ -85,9 +88,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       simulationAmount: readSingleParam(resolvedSearchParams, "simAmount"),
       simulationEndMonthKey: readSingleParam(resolvedSearchParams, "simEnd"),
       simulationStartMonthKey: readSingleParam(resolvedSearchParams, "simStart"),
-      salesMarketingUserId: readSingleParam(resolvedSearchParams, "salesMarketingUser"),
-      salesMarketingMonth: readSingleParam(resolvedSearchParams, "salesMarketingMonth"),
-      salesMarketingYear: readSingleParam(resolvedSearchParams, "salesMarketingYear"),
     });
 
     return (
@@ -130,28 +130,23 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   const data = await getEmployeeDashboardData(user.id);
   const activeTab = readEmployeeDashboardTab(resolvedSearchParams);
-  const canAccessSalesMarketing = await hasSalesMarketingAccess(user.id, user.role);
-  const resolvedActiveTab = activeTab === "sales-marketing" && !canAccessSalesMarketing ? "dashboard" : activeTab;
 
   return (
     <DashboardShell
       activeNavigationHref={
-        resolvedActiveTab === "progress"
+        activeTab === "progress"
           ? "/dashboard?employeeTab=progress"
-          : resolvedActiveTab === "overtime"
+          : activeTab === "overtime"
             ? "/dashboard?employeeTab=overtime"
-            : resolvedActiveTab === "sales-marketing"
-              ? "/dashboard?employeeTab=sales-marketing"
             : "/dashboard"
       }
       auxiliaryLink={null}
       description={ROLE_COPY.KARYAWAN.description}
-      employeeSalesMarketingEnabled={canAccessSalesMarketing}
       feedback={feedback}
       title="Dashboard Karyawan"
       user={user}
     >
-      <DashboardPanels.Employee activeTab={resolvedActiveTab} data={data} />
+      <DashboardPanels.Employee activeTab={activeTab} data={data} />
     </DashboardShell>
   );
 }

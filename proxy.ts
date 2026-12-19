@@ -13,7 +13,9 @@ export async function proxy(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
   const isProtectedRoute =
-    pathname.startsWith("/dashboard") || pathname.startsWith("/settings");
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/sales");
   const hasAuthCookie = hasLocalSessionCookie(request);
 
   // Fast-path anonymous requests without doing database work on every click.
@@ -26,5 +28,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/settings/:path*", "/login"],
+  matcher: ["/dashboard/:path*", "/settings/:path*", "/sales/:path*", "/login"],
 };

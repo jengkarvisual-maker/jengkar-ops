@@ -25,7 +25,7 @@ export const revalidate = 0;
 export default async function SettingsPage() {
   const user = await requireAuthenticatedUser();
 
-  if (user.role === UserRole.WORKLIST_ADMIN) {
+  if (user.role === UserRole.WORKLIST_ADMIN || user.role === UserRole.SALES_PORTAL) {
     redirect("/unauthorized");
   }
 

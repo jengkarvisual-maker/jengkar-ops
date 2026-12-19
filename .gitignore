@@ -22,7 +22,16 @@
 
 # misc
 .DS_Store
+desktop.ini
 *.pem
+*.bak
+*.bak_*
+*.zip
+/.codex-logs/
+/deployment/
+
+# Keep the large login source images locally; production uses optimized WebP assets.
+/public/login/*.png
 
 # debug
 npm-debug.log*

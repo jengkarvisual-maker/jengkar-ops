@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 import {
   Banknote,
   BarChart3,
-  BriefcaseBusiness,
   CalendarCheck2,
   ChevronLeft,
   ChevronRight,
@@ -53,7 +52,6 @@ const dashboardItems: OwnerNavItem[] = [
   { href: "/dashboard?tab=addon", label: "Lembur", shortLabel: "L", icon: Clock3, tab: "addon" },
   { href: "/dashboard?tab=kpi", label: "KPI", shortLabel: "K", icon: BarChart3, tab: "kpi" },
   { href: "/dashboard?tab=slip", label: "Slip Gaji", shortLabel: "S", icon: ReceiptText, tab: "slip" },
-  { href: "/dashboard?tab=sales-marketing", label: "Sales & Marketing", shortLabel: "SM", icon: BriefcaseBusiness, tab: "sales-marketing" },
 ];
 
 const mainItems: OwnerNavItem[] = [

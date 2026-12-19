@@ -1,9 +1,12 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { Eye, EyeOff, LogIn } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { loginAction, type LoginActionState } from "@/app/login/actions";
+
+import styles from "./login-form.module.css";
 
 const initialState: LoginActionState = {
   error: null,
@@ -32,64 +35,63 @@ export function LoginForm({ submitDisabled = false }: LoginFormProps) {
   }, [router, startTransition, state.redirectTo]);
 
   return (
-    <form action={formAction} className="relative z-[70] space-y-4 pointer-events-auto">
-      <div className="grid gap-3 md:grid-cols-[1fr_1fr]">
-        <div>
-          <label className="sr-only" htmlFor="email">
-            Email
-          </label>
-          <input
-            autoComplete="email"
-            className="ui-input placeholder:text-muted/70 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isPending}
-            id="email"
-            name="email"
-            placeholder="Email"
-            type="email"
-          />
-        </div>
+    <form action={formAction} className={styles.form}>
+      <div className={styles.field}>
+        <label htmlFor="identifier">Username</label>
+        <input
+          autoComplete="username"
+          className={styles.input}
+          disabled={isPending}
+          id="identifier"
+          name="identifier"
+          placeholder="Masukkan username atau email"
+          type="text"
+        />
+      </div>
 
-        <div className="relative z-10">
-          <label className="sr-only" htmlFor="password">
-            Password
-          </label>
+      <div className={styles.field}>
+        <label htmlFor="password">Password</label>
+        <div className={styles.passwordField}>
           <input
             autoComplete="current-password"
-            className="ui-input pr-28 placeholder:text-muted/70 disabled:cursor-not-allowed disabled:opacity-60"
+            className={styles.input}
             disabled={isPending}
             id="password"
             name="password"
-            placeholder="Password"
+            placeholder="Masukkan password"
             type={showPassword ? "text" : "password"}
           />
           <button
             aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-            className="button-press ui-button-secondary touch-manipulation absolute right-1.5 top-1/2 z-10 h-9 -translate-y-1/2 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-60"
+            className={styles.passwordToggle}
             disabled={isPending}
             onClick={() => setShowPassword((current) => !current)}
+            style={{ color: "#13243a" }}
             type="button"
           >
-            {showPassword ? "Sembunyikan" : "Lihat"}
+            {showPassword ? <EyeOff aria-hidden="true" size={17} /> : <Eye aria-hidden="true" size={17} />}
+            <span>{showPassword ? "Tutup" : "Lihat"}</span>
           </button>
         </div>
       </div>
 
       {state.error ? (
-        <div className="ui-surface border-warning/15 bg-warning/10 px-4 py-3 text-sm text-warning">
+        <div className={styles.error} role="alert">
           {state.error}
         </div>
       ) : null}
 
       <button
-        className="button-press ui-button-primary touch-manipulation relative z-10 h-12 w-full text-base disabled:cursor-not-allowed disabled:opacity-60"
+        className={styles.submitButton}
         disabled={isSubmitLocked}
         type="submit"
       >
+        <LogIn aria-hidden="true" size={19} />
         {isPending || isRedirecting
           ? "Memproses..."
           : submitDisabled
             ? "Login belum aktif"
-            : "Masuk ke akun"}
+            : "Masuk ke aplikasi"}
       </button>
     </form>
   );

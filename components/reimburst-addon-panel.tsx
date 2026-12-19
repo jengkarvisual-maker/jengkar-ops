@@ -13,6 +13,7 @@ import {
   markBillingSubmissionPaidAction,
   submitBillingSubmissionAction,
 } from "@/app/reimburst-addon/actions";
+import { RupiahInput } from "@/components/rupiah-input";
 import {
   ADDON_WORK_TYPE_OPTIONS,
   ALL_BILLING_SUBMISSION_FILTER,
@@ -57,10 +58,6 @@ function createSubmissionKey() {
 
 function todayDateInput() {
   return formatDateInput(new Date());
-}
-
-function parseMoneyInput(value: string) {
-  return value.replace(/[^\d]/g, "");
 }
 
 function EmptyState({ title, description }: { title: string; description: string }) {
@@ -721,16 +718,12 @@ export function ReimburstAddonPanel({ data }: ReimburstAddonPanelProps) {
           {billingType === BillingSubmissionType.REIMBURSEMENT ? (
             <label className="space-y-2">
               <span className="text-sm font-semibold text-foreground">Nominal</span>
-              <input
+              <RupiahInput
                 className="ui-input"
-                inputMode="numeric"
                 name="reimbursementAmount"
-                onChange={(event) =>
-                  setReimbursementAmountInput(parseMoneyInput(event.currentTarget.value))
-                }
-                placeholder="Contoh: 150000"
+                onValueChange={setReimbursementAmountInput}
+                placeholder="Contoh: Rp 150.000"
                 required
-                type="text"
                 value={reimbursementAmountInput}
               />
               <p className="text-xs text-muted">

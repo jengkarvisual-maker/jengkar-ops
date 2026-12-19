@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Banknote, CalendarCheck2, ChartNoAxesCombined, Clock3, Download } from "lucide-react";
 
 import { FormSubmitButton } from "@/components/form-submit-button";
+import { RupiahInput } from "@/components/rupiah-input";
 import { formatCurrency, formatHours, formatScore } from "@/lib/utils";
 import type { DashboardUser, SlipGajiData } from "@/types/dashboard";
 
@@ -55,13 +56,11 @@ function MoneyField({
   return (
     <label className="space-y-2">
       <span className="text-sm font-semibold text-foreground">{label}</span>
-      <input
+      <RupiahInput
         className="ui-input"
-        inputMode="numeric"
-        onChange={(event) => onChange(parseMoneyInput(event.currentTarget.value))}
-        placeholder="0"
-        type="text"
-        value={value > 0 ? String(value) : ""}
+        onValueChange={(digits) => onChange(parseMoneyInput(digits))}
+        placeholder="Rp 0"
+        value={value > 0 ? value : ""}
       />
       <p className="text-xs text-muted">{helper ?? formatCurrency(value)}</p>
     </label>

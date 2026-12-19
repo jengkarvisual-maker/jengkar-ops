@@ -23,7 +23,6 @@ type DashboardShellProps = {
     type: "success" | "error";
     message: string;
   } | null;
-  employeeSalesMarketingEnabled?: boolean;
   ownerDashboardTab?: OwnerDashboardTab;
   title: string;
   user: {
@@ -41,7 +40,6 @@ export function DashboardShell({
   children,
   description,
   feedback,
-  employeeSalesMarketingEnabled = false,
   ownerDashboardTab,
   title,
   user,
@@ -50,12 +48,7 @@ export function DashboardShell({
   const isEmployee = user.role === "KARYAWAN";
   const isWorklistAdmin = user.role === "WORKLIST_ADMIN";
   const navigationItems = isEmployee
-    ? [
-        ...EMPLOYEE_INTERNAL_NAVIGATION,
-        ...(employeeSalesMarketingEnabled
-          ? [{ href: "/dashboard?employeeTab=sales-marketing", label: "Sales & Marketing" }]
-          : []),
-      ]
+    ? EMPLOYEE_INTERNAL_NAVIGATION
     : isWorklistAdmin
       ? [{ href: "/dashboard", label: "Dashboard" }]
     : APP_INTERNAL_NAVIGATION;

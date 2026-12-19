@@ -1,8 +1,9 @@
-import Image from "next/image";
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/login-form";
-import { getCurrentUserProfile, hasLocalSessionCookie } from "@/lib/auth";
+import { getAuthenticatedHome, getCurrentUserProfile, hasLocalSessionCookie } from "@/lib/auth";
+
+import styles from "./login.module.css";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -18,34 +19,31 @@ export default async function LoginPage() {
     }
 
     if (profile) {
-      redirect("/dashboard");
+      redirect(getAuthenticatedHome(profile.role));
     }
   }
 
   return (
-    <main className="ui-page-shell relative isolate z-[60] flex items-center justify-center">
-      <section className="ui-panel relative z-[60] w-full max-w-4xl p-6 md:p-8">
-        <div className="flex flex-col items-center text-center">
-          <Image
-            alt="Logo Rumah Jengkar"
-            className="h-[88px] w-[88px] object-contain md:h-[96px] md:w-[96px]"
-            height={100}
-            src="/rumah-jengkar-logo.png"
-            width={100}
-          />
-          <div className="ui-pill mt-6">Jengkar KPI</div>
-          <h1 className="mt-5 max-w-[14ch] text-3xl font-extrabold leading-[1.02] tracking-[-0.04em] text-foreground sm:max-w-[15ch] sm:text-4xl md:max-w-[16ch] md:text-5xl lg:text-6xl">
-            Thinkless Feelmore
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-muted md:text-base">
-            Masuk ke dashboard operasional Rumah Jengkar untuk absensi, progress kerja, KPI, dan bonus tim.
-          </p>
-        </div>
+    <main className={styles.shell}>
+      <h1 className="sr-only">Hari Ini Ngapain - Rumah Jengkar OPS</h1>
+      <div aria-hidden="true" className={styles.background} />
 
-        <div className="relative z-[70] mx-auto mt-8 max-w-3xl pointer-events-auto">
+      <div
+        className={styles.formPlacement}
+        style={{ gridTemplateColumns: "minmax(0, 48%) minmax(340px, 52%)" }}
+      >
+        <section
+          aria-label="Login Rumah Jengkar OPS"
+          className={styles.loginPanel}
+          style={{ gridColumn: 2, justifySelf: "start" }}
+        >
+          <div className={styles.panelHeader}>
+            <span className={styles.eyebrow}>RUMAH JENGKAR OPS</span>
+            <p>Masuk untuk melanjutkan pekerjaan hari ini.</p>
+          </div>
           <LoginForm />
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

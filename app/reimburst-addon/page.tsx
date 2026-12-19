@@ -43,7 +43,7 @@ function normalizeDateRange(startDate: string, endDate: string) {
 export default async function ReimburstAddonPage({ searchParams }: ReimburstAddonPageProps) {
   const user = await requireAuthenticatedUser();
 
-  if (user.role === UserRole.WORKLIST_ADMIN) {
+  if (user.role === UserRole.WORKLIST_ADMIN || user.role === UserRole.SALES_PORTAL) {
     redirect("/unauthorized");
   }
 

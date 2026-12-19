@@ -542,6 +542,14 @@ async function ensureSalesMarketingActor(tab: DashboardTab | null, employeeTab?:
   return user;
 }
 
+async function rejectFrozenSalesMarketingAction(): Promise<never> {
+  await requireAuthenticatedUser();
+  redirectWithDashboardContext(
+    "error",
+    "Modul Sales & Marketing lama sedang dibekukan. Data lama tetap tersimpan dan portal baru akan disiapkan terpisah.",
+  );
+}
+
 async function writeSalesMarketingAudit(
   actorUserId: string,
   targetType: string,
@@ -597,6 +605,7 @@ function getManagerActionContext(user: Awaited<ReturnType<typeof requireAuthenti
 }
 
 export async function syncSalesMarketingManagerAssignmentsAction() {
+  await rejectFrozenSalesMarketingAction();
   const user = await requireAuthenticatedUser();
 
   if (user.role !== UserRole.OWNER) {
@@ -662,6 +671,7 @@ export async function syncSalesMarketingManagerAssignmentsAction() {
 }
 
 export async function saveSalesMarketingManagerKpiAction(formData: FormData) {
+  await rejectFrozenSalesMarketingAction();
   const user = await ensureSalesMarketingActor("sales-marketing", parseEmployeeDashboardTabValue(formData.get("employeeTab")));
   const assignmentId = parseRequiredString(formData.get("assignmentId"), "Assignment manager");
   const reportDate = parseDateInput(formData.get("reportDate"));
@@ -834,6 +844,7 @@ export async function saveSalesMarketingManagerKpiAction(formData: FormData) {
 }
 
 export async function saveSalesMarketingManagerDealAction(formData: FormData) {
+  await rejectFrozenSalesMarketingAction();
   const user = await ensureSalesMarketingActor("sales-marketing", parseEmployeeDashboardTabValue(formData.get("employeeTab")));
   const assignmentId = parseRequiredString(formData.get("assignmentId"), "Assignment manager");
   const dealDate = parseDateInput(formData.get("dealDate"));
@@ -962,6 +973,7 @@ export async function saveSalesMarketingManagerDealAction(formData: FormData) {
 }
 
 export async function updateSalesMarketingPermissionAction(formData: FormData) {
+  await rejectFrozenSalesMarketingAction();
   const user = await requireAuthenticatedUser();
 
   if (user.role !== UserRole.OWNER) {
@@ -1001,6 +1013,7 @@ export async function updateSalesMarketingPermissionAction(formData: FormData) {
 }
 
 export async function saveSalesMarketingProspectAction(formData: FormData) {
+  await rejectFrozenSalesMarketingAction();
   const employeeTab = parseEmployeeDashboardTabValue(formData.get("employeeTab"));
   const user = await ensureSalesMarketingActor("sales-marketing", employeeTab);
   const ownerUserId = user.role === UserRole.OWNER
@@ -1069,6 +1082,7 @@ export async function saveSalesMarketingProspectAction(formData: FormData) {
 }
 
 export async function saveMarketingActivityAction(formData: FormData) {
+  await rejectFrozenSalesMarketingAction();
   const employeeTab = parseEmployeeDashboardTabValue(formData.get("employeeTab"));
   const user = await ensureSalesMarketingActor("sales-marketing", employeeTab);
   const activityDate = parseDateInput(formData.get("activityDate"));
@@ -1129,6 +1143,7 @@ export async function saveMarketingActivityAction(formData: FormData) {
 }
 
 export async function saveSalesTransactionAction(formData: FormData) {
+  await rejectFrozenSalesMarketingAction();
   const employeeTab = parseEmployeeDashboardTabValue(formData.get("employeeTab"));
   const user = await ensureSalesMarketingActor("sales-marketing", employeeTab);
   const transactionDate = parseDateInput(formData.get("transactionDate"));
@@ -1187,6 +1202,7 @@ export async function saveSalesTransactionAction(formData: FormData) {
 }
 
 export async function reviewSalesMarketingReportAction(formData: FormData) {
+  await rejectFrozenSalesMarketingAction();
   const user = await requireAuthenticatedUser();
 
   if (user.role !== UserRole.OWNER) {

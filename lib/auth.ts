@@ -10,6 +10,7 @@ export type AuthenticatedUser = {
   authUserId: string | null;
   name: string;
   email: string;
+  username: string | null;
   role: UserRole;
   isActive: boolean;
   employeeQuote: string | null;
@@ -49,11 +50,35 @@ export async function getCurrentUserProfile() {
   return authState.profile as AuthenticatedUser | null;
 }
 
+export function getAuthenticatedHome(role: UserRole) {
+  return role === UserRole.SALES_PORTAL ? "/sales" : "/dashboard";
+}
+
+export async function requireSalesPortalUser() {
+  const user = await requireAnyAuthenticatedUser();
+
+  if (user.role !== UserRole.SALES_PORTAL) {
+    redirect("/unauthorized");
+  }
+
+  return user;
+}
+
 export async function hasLocalSessionCookie() {
   return Boolean(await getLocalSessionUserId());
 }
 
 export async function requireAuthenticatedUser() {
+  const user = await requireAnyAuthenticatedUser();
+
+  if (user.role === UserRole.SALES_PORTAL) {
+    redirect("/sales");
+  }
+
+  return user;
+}
+
+export async function requireAnyAuthenticatedUser() {
   const authState = await getAuthState();
 
   if (!authState.sessionUser) {

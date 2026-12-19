@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { getCurrentUserProfile, hasLocalSessionCookie } from "@/lib/auth";
+import { getAuthenticatedHome, getCurrentUserProfile, hasLocalSessionCookie } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -16,7 +16,7 @@ export default async function Home() {
     }
 
     if (profile) {
-      redirect("/dashboard");
+      redirect(getAuthenticatedHome(profile.role));
     }
   }
 

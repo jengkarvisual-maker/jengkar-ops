@@ -16,7 +16,7 @@ Domain production:
 
 ## Environment
 
-Gunakan `.env.local` untuk development lokal. Production di VPS memakai environment dari PM2/systemd/shell, bukan Supabase atau Vercel.
+Gunakan `.env.local` untuk development lokal. Production di VPS memakai `.env.local` yang dimuat oleh start script PM2. Aplikasi tidak memakai Supabase atau Vercel untuk auth, database, storage, maupun deployment.
 
 Template ada di `.env.example`:
 
@@ -32,6 +32,8 @@ Catatan:
 - `AUTH_SECRET` dipakai untuk tanda tangan cookie session lokal. Gunakan nilai panjang dan acak di production.
 - Login, session, password hash, dan data aplikasi hanya memakai PostgreSQL VPS. Jangan menambahkan kredensial Supabase atau Vercel ke environment OPS.
 - Jangan gunakan file `.env` di root repo. Command utama sengaja diblokir jika `.env` ada.
+- Daftar lengkap integrasi dan feature flag tersedia di `.env.example`. Jangan commit nilai production.
+- `SALES_ADMIN_INITIAL_PASSWORD` dan `SALES_OWNER_INITIAL_PASSWORD` hanya dipasang saat seed awal portal Sales, lalu harus segera dihapus dari environment.
 
 ## Setup Lokal
 
@@ -68,24 +70,24 @@ npm run build
 
 Production `ops.rumahjengkar.com` berjalan di VPS Hostinger melalui PM2 dan Nginx.
 
-Alur deploy:
+Deployment production harus memakai release bertahap, bukan build langsung di folder aktif:
 
 ```bash
-cd /var/www/ops-app
-git pull origin codex/ops-vps-migration
-npm install
-npx prisma generate
-npm run build
-pm2 restart ops-app --update-env
-pm2 save
+# 1. Backup database dan validasi hasil pg_dump.
+# 2. Restore backup ke database rehearsal terpisah.
+# 3. Jalankan `npx prisma migrate deploy` dan smoke test pada rehearsal.
+# 4. Checkout commit release ke folder staging, install, dan build di sana.
+# 5. Jalankan migration additive pada production hanya setelah rehearsal lulus.
+# 6. Arahkan PM2 ke release staging dan cek HTTP/domain sebelum menghapus release lama.
 ```
 
-Untuk migration production, jalankan migration hanya ke PostgreSQL VPS yang dipakai PM2:
+Perintah migration production:
 
 ```bash
-npx prisma db execute --url "$DATABASE_URL" --file prisma/migrations/2026060101_add_employee_addon_note_and_types/migration.sql
-npx prisma db execute --url "$DATABASE_URL" --file prisma/migrations/2026060102_add_local_auth_password_hash/migration.sql
+npx prisma migrate deploy
 ```
+
+Jangan memakai `prisma db push` di production. Simpan backup terverifikasi dan folder release sebelumnya sampai smoke test selesai agar rollback aplikasi dan database tetap tersedia.
 
 ## Catatan Arsitektur
 
@@ -94,4 +96,5 @@ npx prisma db execute --url "$DATABASE_URL" --file prisma/migrations/2026060102_
 - `lib/auth.ts` memvalidasi session lokal dan profil user aktif dari database aplikasi.
 - Password disimpan di kolom `User.passwordHash` menggunakan PBKDF2 SHA-256.
 - Kolom `User.authUserId` masih ada sebagai data legacy agar migration aman, tetapi tidak dipakai untuk login aktif.
-- Supabase Auth hanya dipakai sebagai fallback verifikasi password lama selama masa migrasi login, bukan sebagai session, database, storage, atau sumber data aplikasi.
+- Portal Sales baru tersedia di `/sales`, memakai role dan session lokal yang sama, dengan akun portal terpisah.
+- Integrasi Google Drive memakai OAuth atau service account sesuai environment VPS; file bukti tidak disimpan di Supabase.

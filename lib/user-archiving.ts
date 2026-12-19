@@ -8,6 +8,7 @@ export type UserArchiveAwareRecord = {
   id: string;
   name: string;
   email: string;
+  username: string | null;
   role: UserRole;
   authUserId: string | null;
   isActive: boolean;
@@ -114,6 +115,7 @@ export async function findUserByEmailWithArchiveState(
         id: true,
         name: true,
         email: true,
+        username: true,
         role: true,
         authUserId: true,
         isActive: true,
@@ -131,6 +133,7 @@ export async function findUserByEmailWithArchiveState(
       id: true,
       name: true,
       email: true,
+      username: true,
       role: true,
       authUserId: true,
       employeeQuote: true,
@@ -158,6 +161,7 @@ export async function findUserByIdWithArchiveState(
         id: true,
         name: true,
         email: true,
+        username: true,
         role: true,
         authUserId: true,
         isActive: true,
@@ -175,6 +179,7 @@ export async function findUserByIdWithArchiveState(
       id: true,
       name: true,
       email: true,
+      username: true,
       role: true,
       authUserId: true,
       employeeQuote: true,
@@ -188,4 +193,31 @@ export async function findUserByIdWithArchiveState(
         isActive: !isLegacyArchivedEmail(user.email),
       }
     : null;
+}
+
+export async function findUserByIdentifierWithArchiveState(
+  identifier: string,
+): Promise<UserArchiveAwareRecord | null> {
+  const normalizedIdentifier = identifier.trim().toLowerCase();
+  const user = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: normalizedIdentifier },
+        { username: normalizedIdentifier },
+      ],
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      role: true,
+      authUserId: true,
+      isActive: true,
+      employeeQuote: true,
+      employeePersonalityType: true,
+    },
+  });
+
+  return user && !isLegacyArchivedEmail(user.email) ? user : null;
 }

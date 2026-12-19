@@ -7,6 +7,7 @@ import {
   saveEmployeeCompensationAction,
   type CompensationState,
 } from "@/app/settings/actions";
+import { RupiahInput } from "@/components/rupiah-input";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 type CompensationRecord = {
@@ -147,29 +148,25 @@ export function SettingsCompensationForm({ summaries }: SettingsCompensationForm
 
         <label className="space-y-2">
           <span className="text-sm font-semibold text-foreground">Gaji pokok bulanan</span>
-          <input
+          <RupiahInput
             className="ui-input"
             defaultValue={defaultMonthlySalary ? String(defaultMonthlySalary) : ""}
             disabled={payScheme !== MONTHLY_PAY_SCHEME || isPending}
-            inputMode="numeric"
             key={`${selectedUserId}-monthly`}
             name="monthlySalary"
-            placeholder="Contoh: 4000000"
-            type="text"
+            placeholder="Contoh: Rp 4.000.000"
           />
         </label>
 
         <label className="space-y-2">
           <span className="text-sm font-semibold text-foreground">Tarif harian</span>
-          <input
+          <RupiahInput
             className="ui-input"
             defaultValue={defaultDailyRate ? String(defaultDailyRate) : ""}
             disabled={payScheme !== DAILY_PAY_SCHEME || isPending}
-            inputMode="numeric"
             key={`${selectedUserId}-daily`}
             name="dailyRate"
-            placeholder="Contoh: 150000"
-            type="text"
+            placeholder="Contoh: Rp 150.000"
           />
         </label>
 

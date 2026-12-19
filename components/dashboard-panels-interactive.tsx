@@ -34,10 +34,7 @@ import { SlipGajiPanelClient } from "@/components/slip-gaji-panel-client";
 import { FormSubmitButton } from "@/components/form-submit-button";
 import { OwnerStopCardHideForm } from "@/components/owner-stop-card-hide-form";
 import { PlannerCalendarPanel } from "@/components/planner-calendar-panel";
-import {
-  SalesMarketingEmployeePanel,
-  SalesMarketingOwnerPanel,
-} from "@/components/sales-marketing-panel";
+import { RupiahInput } from "@/components/rupiah-input";
 import { JOB_OPTIONS } from "@/lib/job-catalog";
 import {
   arrivalStatusLabel,
@@ -287,6 +284,7 @@ function TableShell({ children, className = "" }: { children: ReactNode; classNa
 }
 
 function InputField({
+  currency,
   defaultValue,
   label,
   name,
@@ -296,6 +294,7 @@ function InputField({
   type = "text",
   value,
 }: {
+  currency?: boolean;
   defaultValue?: string;
   label: string;
   name: string;
@@ -308,16 +307,29 @@ function InputField({
   return (
     <label className="space-y-2">
       <span className="text-sm font-semibold text-foreground">{label}</span>
-      <input
-        className="ui-input placeholder:text-muted/70"
-        defaultValue={defaultValue}
-        name={name}
-        placeholder={placeholder}
-        readOnly={readOnly}
-        required={required}
-        type={type}
-        value={value}
-      />
+      {currency ? (
+        <RupiahInput
+          allowNegative
+          className="ui-input placeholder:text-muted/70"
+          defaultValue={defaultValue}
+          name={name}
+          placeholder={placeholder}
+          readOnly={readOnly}
+          required={required}
+          value={value}
+        />
+      ) : (
+        <input
+          className="ui-input placeholder:text-muted/70"
+          defaultValue={defaultValue}
+          name={name}
+          placeholder={placeholder}
+          readOnly={readOnly}
+          required={required}
+          type={type}
+          value={value}
+        />
+      )}
     </label>
   );
 }
@@ -1531,7 +1543,7 @@ function FinanceForm({
     <form action={saveFinanceAction} className="grid gap-3 rounded-[20px] border border-line bg-surface p-4 xl:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)_auto]">
       <OwnerDashboardTabField value={dashboardTab} />
       <InputField defaultValue={String(data.activeFinanceYear)} label="Tahun" name="year" required type="number" />
-      <InputField defaultValue={data.finance ? String(data.finance.netProfit) : "0"} label="Net profit" name="netProfit" required type="number" />
+      <InputField currency defaultValue={data.finance ? String(data.finance.netProfit) : "0"} label="Net profit" name="netProfit" required />
       <div className="flex items-end"><ActionButton pendingLabel="Menyimpan..." >Simpan finance</ActionButton></div>
     </form>
   );
@@ -1624,10 +1636,10 @@ function KpiMoneySimulationPanel({ data }: { data: OwnerDashboardData }) {
           options={data.simulationMonthOptions}
         />
         <InputField
+          currency
           defaultValue={String(data.simulationAmount)}
           label="Total dana simulasi"
           name="simAmount"
-          type="number"
         />
         <div className="rounded-[20px] border border-line bg-white px-4 py-3.5 text-sm leading-6 text-muted">
           <div className="flex flex-wrap items-center gap-3">
@@ -2118,7 +2130,6 @@ function OwnerPanel({ data }: { data: OwnerDashboardData }) {
   const isAddonTab = data.activeTab === "addon";
   const isKpiTab = data.activeTab === "kpi";
   const isSlipTab = data.activeTab === "slip";
-  const isSalesMarketingTab = data.activeTab === "sales-marketing";
 
   return (
     <div className="space-y-5">
@@ -2305,12 +2316,6 @@ function OwnerPanel({ data }: { data: OwnerDashboardData }) {
         </>
       ) : null}
 
-      {isSalesMarketingTab ? (
-        <CardSection title="Sales & Marketing" description="Monitoring marketing, prospek, follow up, transaksi sales, dan review laporan tim.">
-          <SalesMarketingOwnerPanel data={data.salesMarketing} />
-        </CardSection>
-      ) : null}
-
       {isSlipTab ? (
         <>
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -2399,19 +2404,9 @@ function EmployeePanel({
   activeTab,
   data,
 }: {
-  activeTab: "dashboard" | "progress" | "overtime" | "sales-marketing";
+  activeTab: "dashboard" | "progress" | "overtime";
   data: EmployeeDashboardData;
 }) {
-  if (activeTab === "sales-marketing") {
-    return (
-      <div className="space-y-6">
-        <CardSection title="Sales & Marketing" description="Input aktivitas marketing, prospek, sales, dan evidence Google Drive.">
-          <SalesMarketingEmployeePanel data={data.salesMarketing} />
-        </CardSection>
-      </div>
-    );
-  }
-
   if (activeTab === "progress") {
     return (
       <div className="space-y-6">

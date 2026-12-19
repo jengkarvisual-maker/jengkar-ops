@@ -20,7 +20,9 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
-    "account:set-password": "tsx scripts/set-local-password.ts"
+    "account:set-password": "tsx scripts/set-local-password.ts",
+    "sales:seed-accounts": "tsx scripts/seed-sales-portal.ts",
+    "release:verify-db": "tsx scripts/verify-release-db.ts"
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.0",

@@ -19,10 +19,6 @@ import { buildActiveKaryawanWhere } from "@/lib/user-archiving";
 import { getOwnerSlipGajiData } from "@/lib/slip-gaji";
 import { getPlannerCalendarItems } from "@/lib/planner-sync";
 import {
-  getSalesMarketingEmployeeData,
-  getSalesMarketingOwnerData,
-} from "@/lib/sales-marketing";
-import {
   buildRecentMonthOptions,
   getMonthlyAddonSummary,
   getMonthlyOvertimeSummary,
@@ -810,63 +806,6 @@ function createEmptyOwnerDashboardData(
       earningSummary: null,
     },
     finance: null,
-    salesMarketing: {
-      canAccess: true,
-      driveFolderUrl: "https://drive.google.com/",
-      managerKpi: {
-        activationDate: "2026-09-01",
-        assignments: [],
-        canManage: false,
-        isOperationalManager: false,
-        isOwner: true,
-        reports: [],
-        salesDeals: [],
-        selectedMonth: 1,
-        selectedYear: 2026,
-        ownerRows: [],
-        summary: {
-          averageMarketingKpi: 0,
-          completeTargetManagers: 0,
-          totalApproaching: 0,
-          totalFollowUp: 0,
-          dealCount: 0,
-          totalContractValue: 0,
-          totalAmountReceived: 0,
-          totalReceivable: 0,
-          conversionRate: 0,
-        },
-      },
-      periodStart: "",
-      periodEnd: "",
-      activities: [],
-      prospects: [],
-      transactions: [],
-      permissions: [],
-      employees: [],
-      followUps: [],
-      selectedUserId: null,
-      selectedMonth: 1,
-      selectedYear: 2026,
-      monthLabel: "",
-      availableYears: [],
-      charts: {
-        marketing: [],
-        sales: [],
-        teamContribution: [],
-      },
-      summary: {
-        activeTeam: 0,
-        marketingActivities: 0,
-        prospects: 0,
-        followUps: 0,
-        transactions: 0,
-        submittedReports: 0,
-        revenue: 0,
-        conversionRate: 0,
-        pipeline: 0,
-        receivedRevenue: 0,
-      },
-    },
   };
 }
 
@@ -885,9 +824,6 @@ async function buildOwnerDashboardData(input?: {
   simulationAmount?: string;
   simulationEndMonthKey?: string;
   simulationStartMonthKey?: string;
-  salesMarketingUserId?: string;
-  salesMarketingMonth?: string;
-  salesMarketingYear?: string;
 }): Promise<OwnerDashboardData> {
   const now = new Date();
   const todayStart = startOfDay(now);
@@ -1515,11 +1451,6 @@ async function buildOwnerDashboardData(input?: {
           bonusPool: finance.bonusPool,
         }
       : null,
-    salesMarketing: await getSalesMarketingOwnerData({
-      selectedUserId: input?.salesMarketingUserId,
-      selectedMonth: input?.salesMarketingMonth,
-      selectedYear: input?.salesMarketingYear,
-    }),
   };
 }
 
@@ -1538,9 +1469,6 @@ export async function getOwnerDashboardData(input?: {
   simulationAmount?: string;
   simulationEndMonthKey?: string;
   simulationStartMonthKey?: string;
-  salesMarketingUserId?: string;
-  salesMarketingMonth?: string;
-  salesMarketingYear?: string;
 }): Promise<OwnerDashboardData> {
   return buildOwnerDashboardData(input);
 }
@@ -1687,7 +1615,6 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
     addonSummary,
     attendanceCorrections,
     plannerCalendarItems,
-    salesMarketing,
   ] = await Promise.all([
     prisma.attendance.findFirst({
       where: {
@@ -1771,7 +1698,6 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
     }),
     getEmployeeAttendanceCorrectionRequests(userId),
     getPlannerCalendarItems(),
-    getSalesMarketingEmployeeData(userId),
   ]);
   const earningSummary = await getMonthlyEarningSummary({
     year: currentYear,
@@ -1812,7 +1738,6 @@ async function buildEmployeeDashboardData(userId: string): Promise<EmployeeDashb
     addonMonthLabel: formatMonthYear(currentMonth, currentYear),
     addonMonthlyTotalQuantity: addonSummary.totalQuantity,
     earningSummary,
-    salesMarketing,
   };
 }
 

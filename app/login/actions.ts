@@ -3,7 +3,8 @@
 import { hashPassword, getLegacySeedPassword, verifyPassword } from "@/lib/passwords";
 import { prisma } from "@/lib/prisma";
 import { clearLocalSession, createLocalSession } from "@/lib/session";
-import { findUserByEmailWithArchiveState } from "@/lib/user-archiving";
+import { getAuthenticatedHome } from "@/lib/auth";
+import { findUserByIdentifierWithArchiveState } from "@/lib/user-archiving";
 
 export type LoginActionState = {
   error: string | null;
@@ -19,23 +20,23 @@ export async function loginAction(
   _previousState: LoginActionState,
   formData: FormData,
 ): Promise<LoginActionState> {
-  const email = String(formData.get("email") ?? "")
+  const identifier = String(formData.get("identifier") ?? "")
     .trim()
     .toLowerCase();
   const password = String(formData.get("password") ?? "").trim();
 
-  if (!email || !password) {
+  if (!identifier || !password) {
     return {
-      error: "Email dan password wajib diisi.",
+      error: "Email atau username dan password wajib diisi.",
       redirectTo: null,
     };
   }
 
   try {
-    const existingProfile = await findUserByEmailWithArchiveState(email);
+    const existingProfile = await findUserByIdentifierWithArchiveState(identifier);
 
     if (!existingProfile) {
-      console.warn("[ops-login] profile not found", { email });
+      console.warn("[ops-login] profile not found", { identifier });
       return {
         error: "Login gagal. Pastikan email dan password sudah benar.",
         redirectTo: null,
@@ -61,7 +62,10 @@ export async function loginAction(
     });
 
     if (!userWithPassword) {
-      console.warn("[ops-login] user password row not found", { email, userId: existingProfile.id });
+      console.warn("[ops-login] user password row not found", {
+        identifier,
+        userId: existingProfile.id,
+      });
       return {
         error: "Login gagal. Pastikan email dan password sudah benar.",
         redirectTo: null,
@@ -69,7 +73,7 @@ export async function loginAction(
     }
 
     const isPasswordValid = verifyPassword(password, userWithPassword.passwordHash);
-    const legacySeedPassword = getLegacySeedPassword(email);
+    const legacySeedPassword = getLegacySeedPassword(existingProfile.email);
     const isLegacySeedPasswordValid =
       !userWithPassword.passwordHash && legacySeedPassword === password;
 
@@ -95,10 +99,10 @@ export async function loginAction(
 
     return {
       error: null,
-      redirectTo: "/dashboard",
+      redirectTo: getAuthenticatedHome(existingProfile.role),
     };
   } catch (error) {
-    console.error("[ops-login] login action failed", { email, error });
+    console.error("[ops-login] login action failed", { identifier, error });
     return {
       error:
         "Login belum berhasil karena server sedang gagal memproses sesi. Silakan coba lagi atau hubungi admin.",

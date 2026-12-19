@@ -1,5 +1,7 @@
 import { AttendanceStatus, UserRole } from "@prisma/client";
 
+import { formatRupiah } from "@/lib/currency";
+
 export const APP_TIME_ZONE = "Asia/Jakarta";
 const APP_UTC_OFFSET_HOURS = 7;
 
@@ -299,11 +301,7 @@ export function formatMonthYear(month: number, year: number) {
 }
 
 export function formatCurrency(value: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatRupiah(value);
 }
 
 export function formatScore(value?: number | null) {

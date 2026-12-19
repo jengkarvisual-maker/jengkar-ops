@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
@@ -13,6 +13,107 @@ enum UserRole {
   ADMIN
   WORKLIST_ADMIN
   KARYAWAN
+  SALES_PORTAL
+}
+
+enum SalesPortalRole {
+  ADMIN
+  OWNER_VIEWER
+}
+
+enum SalesPortalContactType {
+  PHONE
+  WHATSAPP
+  EMAIL
+  INSTAGRAM
+  OTHER
+}
+
+enum SalesPortalLeadDirection {
+  INBOUND
+  OUTBOUND
+  UNKNOWN
+}
+
+enum SalesPortalLeadSource {
+  INSTAGRAM_ORGANIC
+  INSTAGRAM_ADS
+  WEBSITE
+  WHATSAPP_DIRECT
+  CUSTOMER_REFERRAL
+  PARTNER_REFERRAL
+  WALK_IN
+  APPROACHING_INSTAGRAM
+  APPROACHING_WHATSAPP
+  EMAIL_OUTREACH
+  NETWORKING
+  PARTNERSHIP
+  OTHER
+  UNKNOWN
+}
+
+enum SalesPortalChannel {
+  WHATSAPP
+  INSTAGRAM
+  EMAIL
+  PHONE
+  OFFLINE
+  OTHER
+  UNKNOWN
+}
+
+enum SalesPortalOpportunityStage {
+  NEW_LEAD
+  CONTACTED
+  QUALIFIED
+  PROPOSAL_SENT
+  NEGOTIATION
+  CLOSING_WON
+  CLOSING_LOST
+}
+
+enum SalesPortalLostReason {
+  PRICE
+  SCHEDULE
+  NO_RESPONSE
+  COMPETITOR
+  NEED_CANCELED
+  OTHER
+}
+
+enum SalesPortalFollowUpStatus {
+  PENDING
+  COMPLETED
+  CANCELED
+}
+
+enum SalesPortalCampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELED
+}
+
+enum SalesPortalActivityCategory {
+  MARKETING
+  SALES
+}
+
+enum SalesPortalActivitySource {
+  MANUAL
+  PIPELINE
+}
+
+enum SalesPortalTargetMetric {
+  INSTAGRAM_POST
+  THREADS_POST
+  INSTAGRAM_COMMENT
+  THREADS_COMMENT
+  REPLY
+  INSTAGRAM_STORY_REPOST
+  APPROACHING
+  FOLLOW_UP
 }
 
 enum AttendanceStatus {
@@ -279,108 +380,431 @@ enum WorkdayOverrideType {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  authUserId    String?        @unique @db.Uuid
-  passwordHash  String?
-  name          String
-  email         String         @unique
-  role          UserRole
-  isActive      Boolean        @default(true)
-  employmentStartDate DateTime? @db.Date
-  employeeQuote String?
-  employeePersonalityType EmployeePersonalityType?
-  archivedAt    DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  attendances   Attendance[]
-  stopCards     StopCard[]
-  hiddenStopCards StopCard[]   @relation("StopCardHiddenByOwner")
-  dailyProgress DailyProgress[]
-  plannerDailyBriefingAcks PlannerDailyBriefingAck[]
-  addons        EmployeeAddon[]
-  billingSubmissions BillingSubmission[]
-  paidBillingSubmissions BillingSubmission[] @relation("BillingSubmissionPaidBy")
-  paymentReceipts PaymentReceipt[] @relation("PaymentReceiptEmployee")
-  confirmedPaymentReceipts PaymentReceipt[] @relation("PaymentReceiptConfirmedBy")
-  voidedPaymentReceipts PaymentReceipt[] @relation("PaymentReceiptVoidedBy")
-  monthlyKpis   KpiMonthly[]
-  yearlyKpis    KpiYearly[]
-  lockedKpiMonths KpiMonthLock[] @relation("KpiMonthLockedBy")
-  createdWorkdayOverrides WorkdayOverride[] @relation("WorkdayOverrideCreatedBy")
-  reviewedAttendances Attendance[] @relation("AttendanceOvertimeReviewedBy")
-  canceledOvertimeAttendances Attendance[] @relation("AttendanceOvertimeCanceledBy")
-  attendancePayValueUpdates Attendance[] @relation("AttendancePayValueUpdatedBy")
-  attendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("AttendanceCorrectionRequester")
-  reviewedAttendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("AttendanceCorrectionReviewer")
-  attendanceAuditLogs AttendanceAuditLog[]
-  canceledBillingSubmissions BillingSubmission[] @relation("BillingSubmissionCanceledBy")
-  billingSubmissionAuditLogs BillingSubmissionAuditLog[]
-  compensationRecords EmployeeCompensation[] @relation("EmployeeCompensationUser")
-  createdCompensationRecords EmployeeCompensation[] @relation("EmployeeCompensationCreatedBy")
-  salesMarketingPermission SalesMarketingPermission? @relation("SalesMarketingPermissionUser")
-  grantedSalesMarketingPermissions SalesMarketingPermission[] @relation("SalesMarketingPermissionGrantedBy")
-  salesMarketingActivities SalesMarketingActivity[] @relation("SalesMarketingActivityUser")
-  createdSalesMarketingActivities SalesMarketingActivity[] @relation("SalesMarketingActivityCreatedBy")
-  reviewedSalesMarketingActivities SalesMarketingActivity[] @relation("SalesMarketingActivityReviewedBy")
-  salesMarketingProspects SalesMarketingProspect[] @relation("SalesMarketingProspectOwner")
-  createdSalesMarketingProspects SalesMarketingProspect[] @relation("SalesMarketingProspectCreatedBy")
-  salesMarketingTransactions SalesMarketingTransaction[] @relation("SalesMarketingTransactionUser")
-  createdSalesMarketingTransactions SalesMarketingTransaction[] @relation("SalesMarketingTransactionCreatedBy")
-  reviewedSalesMarketingTransactions SalesMarketingTransaction[] @relation("SalesMarketingTransactionReviewedBy")
-  salesMarketingAuditLogs SalesMarketingAuditLog[] @relation("SalesMarketingAuditActor")
-  salesMarketingManagerAssignments SalesMarketingManagerAssignment[] @relation("SalesMarketingManagerAssignmentUser")
-  createdSalesMarketingManagerAssignments SalesMarketingManagerAssignment[] @relation("SalesMarketingManagerAssignmentCreatedBy")
-  salesMarketingManagerReports SalesMarketingManagerDailyReport[] @relation("SalesMarketingManagerReportUser")
-  createdSalesMarketingManagerReports SalesMarketingManagerDailyReport[] @relation("SalesMarketingManagerReportCreatedBy")
-  salesMarketingManagerAttachments SalesMarketingManagerAttachment[] @relation("SalesMarketingManagerAttachmentUploader")
-  salesMarketingSalesDeals SalesMarketingSalesDeal[] @relation("SalesMarketingSalesDealUser")
-  createdSalesMarketingSalesDeals SalesMarketingSalesDeal[] @relation("SalesMarketingSalesDealCreatedBy")
-  updatedSalesMarketingSalesDeals SalesMarketingSalesDeal[] @relation("SalesMarketingSalesDealUpdatedBy")
+  id                                      String                             @id @default(cuid())
+  authUserId                              String?                            @unique @db.Uuid
+  username                                String?                            @unique
+  passwordHash                            String?
+  name                                    String
+  email                                   String                             @unique
+  role                                    UserRole
+  isActive                                Boolean                            @default(true)
+  employmentStartDate                     DateTime?                          @db.Date
+  employeeQuote                           String?
+  employeePersonalityType                 EmployeePersonalityType?
+  archivedAt                              DateTime?
+  createdAt                               DateTime                           @default(now())
+  updatedAt                               DateTime                           @updatedAt
+  attendances                             Attendance[]
+  stopCards                               StopCard[]
+  hiddenStopCards                         StopCard[]                         @relation("StopCardHiddenByOwner")
+  dailyProgress                           DailyProgress[]
+  plannerDailyBriefingAcks                PlannerDailyBriefingAck[]
+  addons                                  EmployeeAddon[]
+  billingSubmissions                      BillingSubmission[]
+  paidBillingSubmissions                  BillingSubmission[]                @relation("BillingSubmissionPaidBy")
+  paymentReceipts                         PaymentReceipt[]                   @relation("PaymentReceiptEmployee")
+  confirmedPaymentReceipts                PaymentReceipt[]                   @relation("PaymentReceiptConfirmedBy")
+  voidedPaymentReceipts                   PaymentReceipt[]                   @relation("PaymentReceiptVoidedBy")
+  monthlyKpis                             KpiMonthly[]
+  yearlyKpis                              KpiYearly[]
+  lockedKpiMonths                         KpiMonthLock[]                     @relation("KpiMonthLockedBy")
+  createdWorkdayOverrides                 WorkdayOverride[]                  @relation("WorkdayOverrideCreatedBy")
+  reviewedAttendances                     Attendance[]                       @relation("AttendanceOvertimeReviewedBy")
+  canceledOvertimeAttendances             Attendance[]                       @relation("AttendanceOvertimeCanceledBy")
+  attendancePayValueUpdates               Attendance[]                       @relation("AttendancePayValueUpdatedBy")
+  attendanceCorrectionRequests            AttendanceCorrectionRequest[]      @relation("AttendanceCorrectionRequester")
+  reviewedAttendanceCorrectionRequests    AttendanceCorrectionRequest[]      @relation("AttendanceCorrectionReviewer")
+  attendanceAuditLogs                     AttendanceAuditLog[]
+  canceledBillingSubmissions              BillingSubmission[]                @relation("BillingSubmissionCanceledBy")
+  billingSubmissionAuditLogs              BillingSubmissionAuditLog[]
+  compensationRecords                     EmployeeCompensation[]             @relation("EmployeeCompensationUser")
+  createdCompensationRecords              EmployeeCompensation[]             @relation("EmployeeCompensationCreatedBy")
+  salesMarketingPermission                SalesMarketingPermission?          @relation("SalesMarketingPermissionUser")
+  grantedSalesMarketingPermissions        SalesMarketingPermission[]         @relation("SalesMarketingPermissionGrantedBy")
+  salesMarketingActivities                SalesMarketingActivity[]           @relation("SalesMarketingActivityUser")
+  createdSalesMarketingActivities         SalesMarketingActivity[]           @relation("SalesMarketingActivityCreatedBy")
+  reviewedSalesMarketingActivities        SalesMarketingActivity[]           @relation("SalesMarketingActivityReviewedBy")
+  salesMarketingProspects                 SalesMarketingProspect[]           @relation("SalesMarketingProspectOwner")
+  createdSalesMarketingProspects          SalesMarketingProspect[]           @relation("SalesMarketingProspectCreatedBy")
+  salesMarketingTransactions              SalesMarketingTransaction[]        @relation("SalesMarketingTransactionUser")
+  createdSalesMarketingTransactions       SalesMarketingTransaction[]        @relation("SalesMarketingTransactionCreatedBy")
+  reviewedSalesMarketingTransactions      SalesMarketingTransaction[]        @relation("SalesMarketingTransactionReviewedBy")
+  salesMarketingAuditLogs                 SalesMarketingAuditLog[]           @relation("SalesMarketingAuditActor")
+  salesMarketingManagerAssignments        SalesMarketingManagerAssignment[]  @relation("SalesMarketingManagerAssignmentUser")
+  createdSalesMarketingManagerAssignments SalesMarketingManagerAssignment[]  @relation("SalesMarketingManagerAssignmentCreatedBy")
+  salesMarketingManagerReports            SalesMarketingManagerDailyReport[] @relation("SalesMarketingManagerReportUser")
+  createdSalesMarketingManagerReports     SalesMarketingManagerDailyReport[] @relation("SalesMarketingManagerReportCreatedBy")
+  salesMarketingManagerAttachments        SalesMarketingManagerAttachment[]  @relation("SalesMarketingManagerAttachmentUploader")
+  salesMarketingSalesDeals                SalesMarketingSalesDeal[]          @relation("SalesMarketingSalesDealUser")
+  createdSalesMarketingSalesDeals         SalesMarketingSalesDeal[]          @relation("SalesMarketingSalesDealCreatedBy")
+  updatedSalesMarketingSalesDeals         SalesMarketingSalesDeal[]          @relation("SalesMarketingSalesDealUpdatedBy")
+  salesPortalMembership                   SalesPortalMembership?
+  salesPortalStaffBrands                  SalesPortalStaffBrand[]            @relation("SalesPortalStaffBrandUser")
+  createdSalesPortalStaffBrands           SalesPortalStaffBrand[]            @relation("SalesPortalStaffBrandCreatedBy")
+  salesPortalOpportunities                SalesPortalOpportunity[]           @relation("SalesPortalOpportunityPic")
+  createdSalesPortalOpportunities         SalesPortalOpportunity[]           @relation("SalesPortalOpportunityCreatedBy")
+  salesPortalPicHistoryFrom               SalesPortalPicHistory[]            @relation("SalesPortalPicHistoryFrom")
+  salesPortalPicHistoryTo                 SalesPortalPicHistory[]            @relation("SalesPortalPicHistoryTo")
+  changedSalesPortalPicHistory            SalesPortalPicHistory[]            @relation("SalesPortalPicHistoryChangedBy")
+  salesPortalStageHistory                 SalesPortalStageHistory[]          @relation("SalesPortalStageHistoryActor")
+  assignedSalesPortalFollowUps            SalesPortalFollowUp[]              @relation("SalesPortalFollowUpAssignee")
+  createdSalesPortalFollowUps             SalesPortalFollowUp[]              @relation("SalesPortalFollowUpCreatedBy")
+  salesPortalActivities                   SalesPortalActivity[]              @relation("SalesPortalActivityUser")
+  createdSalesPortalActivities            SalesPortalActivity[]              @relation("SalesPortalActivityCreatedBy")
+  salesPortalCampaigns                    SalesPortalCampaign[]              @relation("SalesPortalCampaignPic")
+  createdSalesPortalCampaigns             SalesPortalCampaign[]              @relation("SalesPortalCampaignCreatedBy")
+  createdSalesPortalCampaignSpends        SalesPortalCampaignSpend[]         @relation("SalesPortalCampaignSpendCreatedBy")
+  salesPortalTargets                      SalesPortalTarget[]                @relation("SalesPortalTargetUser")
+  createdSalesPortalTargets               SalesPortalTarget[]                @relation("SalesPortalTargetCreatedBy")
+  salesPortalAuditLogs                    SalesPortalAuditLog[]              @relation("SalesPortalAuditActor")
+  uploadedSalesPortalEvidence             SalesPortalEvidence[]              @relation("SalesPortalEvidenceUploader")
 
   @@index([role, isActive])
   @@index([employmentStartDate])
 }
 
+model SalesPortalMembership {
+  id        String          @id @default(cuid())
+  userId    String          @unique
+  role      SalesPortalRole
+  isActive  Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([role, isActive])
+}
+
+model SalesPortalBrand {
+  id            String                   @id @default(cuid())
+  slug          String                   @unique
+  name          String                   @unique
+  isActive      Boolean                  @default(true)
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  deletedAt     DateTime?
+  staff         SalesPortalStaffBrand[]
+  opportunities SalesPortalOpportunity[]
+  campaigns     SalesPortalCampaign[]
+  activities    SalesPortalActivity[]
+  targets       SalesPortalTarget[]
+
+  @@index([isActive, name])
+}
+
+model SalesPortalStaffBrand {
+  id              String           @id @default(cuid())
+  userId          String
+  brandId         String
+  isActive        Boolean          @default(true)
+  effectiveFrom   DateTime         @default(now()) @db.Date
+  effectiveUntil  DateTime?        @db.Date
+  createdByUserId String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  user            User             @relation("SalesPortalStaffBrandUser", fields: [userId], references: [id], onDelete: Cascade)
+  brand           SalesPortalBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  createdBy       User             @relation("SalesPortalStaffBrandCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, brandId])
+  @@index([brandId, isActive])
+}
+
+model SalesPortalCustomer {
+  id            String                   @id @default(cuid())
+  name          String
+  company       String?
+  notes         String?
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  anonymizedAt  DateTime?
+  deletedAt     DateTime?
+  contacts      SalesPortalContact[]
+  opportunities SalesPortalOpportunity[]
+
+  @@index([name])
+  @@index([createdAt])
+}
+
+model SalesPortalContact {
+  id              String                 @id @default(cuid())
+  customerId      String
+  type            SalesPortalContactType
+  value           String
+  normalizedValue String
+  isPrimary       Boolean                @default(false)
+  retentionUntil  DateTime?
+  anonymizedAt    DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  customer        SalesPortalCustomer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([normalizedValue])
+  @@index([customerId, isPrimary])
+  @@index([retentionUntil, anonymizedAt])
+}
+
+model SalesPortalCampaign {
+  id              String                     @id @default(cuid())
+  brandId         String
+  name            String
+  platform        String
+  objective       String?
+  startsAt        DateTime                   @db.Date
+  endsAt          DateTime?                  @db.Date
+  budget          Int                        @default(0)
+  status          SalesPortalCampaignStatus  @default(DRAFT)
+  picUserId       String?
+  createdByUserId String
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+  deletedAt       DateTime?
+  brand           SalesPortalBrand           @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  pic             User?                      @relation("SalesPortalCampaignPic", fields: [picUserId], references: [id], onDelete: SetNull)
+  createdBy       User                       @relation("SalesPortalCampaignCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  opportunities   SalesPortalOpportunity[]
+  activities      SalesPortalActivity[]
+  spends          SalesPortalCampaignSpend[]
+  evidence        SalesPortalEvidence[]
+
+  @@index([brandId, startsAt, endsAt])
+  @@index([status, startsAt])
+}
+
+model SalesPortalOpportunity {
+  id                String                      @id @default(cuid())
+  customerId        String
+  brandId           String
+  serviceName       String
+  direction         SalesPortalLeadDirection    @default(UNKNOWN)
+  firstSource       SalesPortalLeadSource       @default(UNKNOWN)
+  sourceNote        String?
+  primaryCampaignId String?
+  channel           SalesPortalChannel          @default(UNKNOWN)
+  stage             SalesPortalOpportunityStage @default(NEW_LEAD)
+  estimatedValue    Int                         @default(0)
+  finalValue        Int?
+  currentPicUserId  String
+  createdByUserId   String
+  neededAt          DateTime?
+  wonAt             DateTime?
+  lostAt            DateTime?
+  lostReason        SalesPortalLostReason?
+  notes             String?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  deletedAt         DateTime?
+  customer          SalesPortalCustomer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  brand             SalesPortalBrand            @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  primaryCampaign   SalesPortalCampaign?        @relation(fields: [primaryCampaignId], references: [id], onDelete: SetNull)
+  currentPic        User                        @relation("SalesPortalOpportunityPic", fields: [currentPicUserId], references: [id], onDelete: Restrict)
+  createdBy         User                        @relation("SalesPortalOpportunityCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  picHistory        SalesPortalPicHistory[]
+  stageHistory      SalesPortalStageHistory[]
+  followUps         SalesPortalFollowUp[]
+  activities        SalesPortalActivity[]
+  evidence          SalesPortalEvidence[]
+
+  @@index([stage, updatedAt])
+  @@index([currentPicUserId, stage])
+  @@index([brandId, createdAt])
+  @@index([primaryCampaignId])
+}
+
+model SalesPortalPicHistory {
+  id            String                 @id @default(cuid())
+  opportunityId String
+  fromUserId    String?
+  toUserId      String
+  changedById   String
+  note          String?
+  changedAt     DateTime               @default(now())
+  opportunity   SalesPortalOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  fromUser      User?                  @relation("SalesPortalPicHistoryFrom", fields: [fromUserId], references: [id], onDelete: SetNull)
+  toUser        User                   @relation("SalesPortalPicHistoryTo", fields: [toUserId], references: [id], onDelete: Restrict)
+  changedBy     User                   @relation("SalesPortalPicHistoryChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([opportunityId, changedAt])
+}
+
+model SalesPortalStageHistory {
+  id            String                       @id @default(cuid())
+  opportunityId String
+  fromStage     SalesPortalOpportunityStage?
+  toStage       SalesPortalOpportunityStage
+  actorUserId   String
+  note          String?
+  createdAt     DateTime                     @default(now())
+  opportunity   SalesPortalOpportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  actor         User                         @relation("SalesPortalStageHistoryActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([opportunityId, createdAt])
+  @@index([toStage, createdAt])
+}
+
+model SalesPortalFollowUp {
+  id               String                    @id @default(cuid())
+  opportunityId    String
+  assignedToUserId String
+  dueAt            DateTime
+  status           SalesPortalFollowUpStatus @default(PENDING)
+  outcome          String?
+  completedAt      DateTime?
+  createdByUserId  String
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+  opportunity      SalesPortalOpportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  assignedTo       User                      @relation("SalesPortalFollowUpAssignee", fields: [assignedToUserId], references: [id], onDelete: Restrict)
+  createdBy        User                      @relation("SalesPortalFollowUpCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([assignedToUserId, status, dueAt])
+  @@index([opportunityId, status])
+}
+
+model SalesPortalActivity {
+  id              String                      @id @default(cuid())
+  userId          String
+  brandId         String
+  opportunityId   String?
+  campaignId      String?
+  category        SalesPortalActivityCategory
+  activityType    String
+  metric          SalesPortalTargetMetric?
+  activityDate    DateTime                    @db.Date
+  count           Int                         @default(1)
+  notes           String?
+  source          SalesPortalActivitySource   @default(MANUAL)
+  createdByUserId String
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+  deletedAt       DateTime?
+  user            User                        @relation("SalesPortalActivityUser", fields: [userId], references: [id], onDelete: Restrict)
+  brand           SalesPortalBrand            @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  opportunity     SalesPortalOpportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  campaign        SalesPortalCampaign?        @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  createdBy       User                        @relation("SalesPortalActivityCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  evidence        SalesPortalEvidence[]
+
+  @@index([userId, activityDate])
+  @@index([brandId, activityDate])
+  @@index([metric, activityDate])
+}
+
+model SalesPortalEvidence {
+  id             String                  @id @default(cuid())
+  opportunityId  String?
+  activityId     String?
+  campaignId     String?
+  uploaderUserId String
+  driveFileId    String
+  driveUrl       String
+  fileName       String
+  mimeType       String
+  fileSize       Int
+  retentionUntil DateTime
+  anonymizedAt   DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime                @default(now())
+  opportunity    SalesPortalOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  activity       SalesPortalActivity?    @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  campaign       SalesPortalCampaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  uploader       User                    @relation("SalesPortalEvidenceUploader", fields: [uploaderUserId], references: [id], onDelete: Restrict)
+
+  @@index([opportunityId])
+  @@index([activityId])
+  @@index([campaignId])
+  @@index([retentionUntil, anonymizedAt])
+}
+
+model SalesPortalTarget {
+  id              String                  @id @default(cuid())
+  userId          String
+  brandId         String
+  metric          SalesPortalTargetMetric
+  targetValue     Int
+  effectiveFrom   DateTime                @db.Date
+  effectiveUntil  DateTime?               @db.Date
+  createdByUserId String
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  user            User                    @relation("SalesPortalTargetUser", fields: [userId], references: [id], onDelete: Cascade)
+  brand           SalesPortalBrand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  createdBy       User                    @relation("SalesPortalTargetCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([userId, brandId, effectiveFrom])
+  @@index([metric, effectiveFrom, effectiveUntil])
+}
+
+model SalesPortalCampaignSpend {
+  id              String              @id @default(cuid())
+  campaignId      String
+  spendDate       DateTime            @db.Date
+  amount          Int
+  note            String?
+  createdByUserId String
+  createdAt       DateTime            @default(now())
+  campaign        SalesPortalCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  createdBy       User                @relation("SalesPortalCampaignSpendCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([campaignId, spendDate])
+}
+
+model SalesPortalAuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  before      Json?
+  after       Json?
+  createdAt   DateTime @default(now())
+  actor       User?    @relation("SalesPortalAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
 model Attendance {
-  id        String           @id @default(cuid())
-  userId    String
-  date      DateTime         @db.Date
-  checkIn   DateTime?
-  checkOut  DateTime?
-  status    AttendanceStatus
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
-  arrivalStatus AttendanceArrivalStatus?
-  departureStatus AttendanceDepartureStatus?
-  overtimeRuleVersion AttendanceRuleVersion?
-  overtimeMorningCalculatedMinutes Int?
-  overtimeEveningCalculatedMinutes Int?
-  overtimeCalculatedMinutes Int?
-  overtimeApprovedMinutes Int?
-  overtimeStatus AttendanceOvertimeStatus?
-  systemClosedAt DateTime?
-  administrativeCheckOutAt DateTime?
-  overtimeReviewedAt DateTime?
-  overtimeReviewedByUserId String?
-  overtimeReviewerNote String?
-  overtimeWorkBrand BillingBrand?
-  overtimeWorkDescription String?
-  overtimeCanceledAt DateTime?
-  overtimeCanceledByUserId String?
-  overtimeCancellationReason CancellationReason?
-  overtimeCancellationNote String?
-  duplicateOfAttendanceId String?
-  attendancePayValue Int?
-  attendancePayValueUpdatedAt DateTime?
+  id                                String                        @id @default(cuid())
+  userId                            String
+  date                              DateTime                      @db.Date
+  checkIn                           DateTime?
+  checkOut                          DateTime?
+  status                            AttendanceStatus
+  createdAt                         DateTime                      @default(now())
+  updatedAt                         DateTime                      @updatedAt
+  arrivalStatus                     AttendanceArrivalStatus?
+  departureStatus                   AttendanceDepartureStatus?
+  overtimeRuleVersion               AttendanceRuleVersion?
+  overtimeMorningCalculatedMinutes  Int?
+  overtimeEveningCalculatedMinutes  Int?
+  overtimeCalculatedMinutes         Int?
+  overtimeApprovedMinutes           Int?
+  overtimeStatus                    AttendanceOvertimeStatus?
+  systemClosedAt                    DateTime?
+  administrativeCheckOutAt          DateTime?
+  overtimeReviewedAt                DateTime?
+  overtimeReviewedByUserId          String?
+  overtimeReviewerNote              String?
+  overtimeWorkBrand                 BillingBrand?
+  overtimeWorkDescription           String?
+  overtimeCanceledAt                DateTime?
+  overtimeCanceledByUserId          String?
+  overtimeCancellationReason        CancellationReason?
+  overtimeCancellationNote          String?
+  duplicateOfAttendanceId           String?
+  attendancePayValue                Int?
+  attendancePayValueUpdatedAt       DateTime?
   attendancePayValueUpdatedByUserId String?
-  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  overtimeReviewedBy User? @relation("AttendanceOvertimeReviewedBy", fields: [overtimeReviewedByUserId], references: [id], onDelete: SetNull)
-  overtimeCanceledBy User? @relation("AttendanceOvertimeCanceledBy", fields: [overtimeCanceledByUserId], references: [id], onDelete: SetNull)
-  attendancePayValueUpdatedBy User? @relation("AttendancePayValueUpdatedBy", fields: [attendancePayValueUpdatedByUserId], references: [id], onDelete: SetNull)
-  correctionRequests AttendanceCorrectionRequest[]
-  auditLogs AttendanceAuditLog[]
-  overtimeBrandAllocations OvertimeBrandAllocation[]
-  paymentReceiptItem PaymentReceiptItem?
+  user                              User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  overtimeReviewedBy                User?                         @relation("AttendanceOvertimeReviewedBy", fields: [overtimeReviewedByUserId], references: [id], onDelete: SetNull)
+  overtimeCanceledBy                User?                         @relation("AttendanceOvertimeCanceledBy", fields: [overtimeCanceledByUserId], references: [id], onDelete: SetNull)
+  attendancePayValueUpdatedBy       User?                         @relation("AttendancePayValueUpdatedBy", fields: [attendancePayValueUpdatedByUserId], references: [id], onDelete: SetNull)
+  correctionRequests                AttendanceCorrectionRequest[]
+  auditLogs                         AttendanceAuditLog[]
+  overtimeBrandAllocations          OvertimeBrandAllocation[]
+  paymentReceiptItem                PaymentReceiptItem?
 
   @@unique([userId, date])
   @@index([date])
@@ -476,18 +900,18 @@ model AttendanceAuditLog {
 }
 
 model StopCard {
-  id        String         @id @default(cuid())
-  userId    String
-  title     String
-  content   String
-  status    StopCardStatus @default(BARU)
-  hiddenFromOwnerDashboard Boolean @default(false)
-  hiddenFromOwnerDashboardAt DateTime?
+  id                               String         @id @default(cuid())
+  userId                           String
+  title                            String
+  content                          String
+  status                           StopCardStatus @default(BARU)
+  hiddenFromOwnerDashboard         Boolean        @default(false)
+  hiddenFromOwnerDashboardAt       DateTime?
   hiddenFromOwnerDashboardByUserId String?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  hiddenFromOwnerDashboardBy User? @relation("StopCardHiddenByOwner", fields: [hiddenFromOwnerDashboardByUserId], references: [id], onDelete: SetNull)
+  createdAt                        DateTime       @default(now())
+  updatedAt                        DateTime       @updatedAt
+  user                             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hiddenFromOwnerDashboardBy       User?          @relation("StopCardHiddenByOwner", fields: [hiddenFromOwnerDashboardByUserId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -495,27 +919,27 @@ model StopCard {
 }
 
 model DailyProgress {
-  id             String   @id @default(cuid())
-  pekerjaan      String
-  detail         String?
-  userId         String
-  source         String?
-  plannerEventId String?
-  plannerEventMirrorId String?
+  id                          String                      @id @default(cuid())
+  pekerjaan                   String
+  detail                      String?
+  userId                      String
+  source                      String?
+  plannerEventId              String?
+  plannerEventMirrorId        String?
   plannerEventSourceUpdatedAt DateTime?
-  targetSelesai  DateTime? @db.Date
-  tanggalMulai   DateTime? @db.Date
-  tanggalSelesai DateTime? @db.Date
-  tanggalRevisi  DateTime? @db.Date
-  revisiDone     DateTime? @db.Date
-  closing        Boolean   @default(false)
-  hiddenFromDashboard Boolean @default(false)
-  isDone         Boolean   @default(false)
-  canceledAt     DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plannerEventMirror PlannerCalendarEventMirror? @relation(fields: [plannerEventMirrorId], references: [id], onDelete: SetNull)
+  targetSelesai               DateTime?                   @db.Date
+  tanggalMulai                DateTime?                   @db.Date
+  tanggalSelesai              DateTime?                   @db.Date
+  tanggalRevisi               DateTime?                   @db.Date
+  revisiDone                  DateTime?                   @db.Date
+  closing                     Boolean                     @default(false)
+  hiddenFromDashboard         Boolean                     @default(false)
+  isDone                      Boolean                     @default(false)
+  canceledAt                  DateTime?
+  createdAt                   DateTime                    @default(now())
+  updatedAt                   DateTime                    @updatedAt
+  user                        User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plannerEventMirror          PlannerCalendarEventMirror? @relation(fields: [plannerEventMirrorId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([plannerEventId])
@@ -532,27 +956,27 @@ model DailyProgress {
 }
 
 model PlannerCalendarEventMirror {
-  id              String   @id @default(cuid())
-  externalId      String   @unique
-  title           String
-  brand           String?
-  brandColor      String?
-  eventDate       DateTime @db.Date
-  startTime       String?
-  endTime         String?
-  location        String?
+  id               String          @id @default(cuid())
+  externalId       String          @unique
+  title            String
+  brand            String?
+  brandColor       String?
+  eventDate        DateTime        @db.Date
+  startTime        String?
+  endTime          String?
+  location         String?
   preparationItems String?
-  status          String
-  opsBriefing     Boolean  @default(false)
-  opsAssignable   Boolean  @default(false)
-  isDeleted       Boolean  @default(false)
-  isCancelled     Boolean  @default(false)
-  sourceUpdatedAt DateTime
-  sourceVersion   String?
-  lastSyncedAt    DateTime @default(now())
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  progressLinks   DailyProgress[]
+  status           String
+  opsBriefing      Boolean         @default(false)
+  opsAssignable    Boolean         @default(false)
+  isDeleted        Boolean         @default(false)
+  isCancelled      Boolean         @default(false)
+  sourceUpdatedAt  DateTime
+  sourceVersion    String?
+  lastSyncedAt     DateTime        @default(now())
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  progressLinks    DailyProgress[]
 
   @@index([eventDate, status, isDeleted])
   @@index([opsBriefing, eventDate])
@@ -561,14 +985,14 @@ model PlannerCalendarEventMirror {
 }
 
 model PlannerWebhookEvent {
-  id              String   @id @default(cuid())
-  eventId         String   @unique
+  id              String    @id @default(cuid())
+  eventId         String    @unique
   externalId      String
   eventName       String
   sourceUpdatedAt DateTime
-  receivedAt      DateTime @default(now())
+  receivedAt      DateTime  @default(now())
   processedAt     DateTime?
-  status          String   @default("PROCESSED")
+  status          String    @default("PROCESSED")
   error           String?
 
   @@index([externalId])
@@ -603,7 +1027,7 @@ model SalesMarketingPermission {
 }
 
 model SalesMarketingProspect {
-  id                    String               @id @default(cuid())
+  id                    String                      @id @default(cuid())
   ownerUserId           String
   createdByUserId       String
   clientName            String
@@ -613,10 +1037,10 @@ model SalesMarketingProspect {
   contactPerson         String?
   contactChannel        CommunicationChannel
   contactValue          String?
-  firstContactedAt      DateTime?            @db.Date
-  nextFollowUpAt        DateTime?            @db.Date
-  status                ProspectStatus       @default(NEW)
-  estimatedProjectValue Int                  @default(0)
+  firstContactedAt      DateTime?                   @db.Date
+  nextFollowUpAt        DateTime?                   @db.Date
+  status                ProspectStatus              @default(NEW)
+  estimatedProjectValue Int                         @default(0)
   notes                 String?
   evidenceUrl           String?
   evidenceDriveFileId   String?
@@ -626,10 +1050,10 @@ model SalesMarketingProspect {
   evidenceFileSize      Int?
   evidenceUploadedAt    DateTime?
   deletedAt             DateTime?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
-  owner                 User                 @relation("SalesMarketingProspectOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
-  createdBy             User                 @relation("SalesMarketingProspectCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  createdAt             DateTime                    @default(now())
+  updatedAt             DateTime                    @updatedAt
+  owner                 User                        @relation("SalesMarketingProspectOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  createdBy             User                        @relation("SalesMarketingProspectCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   activities            SalesMarketingActivity[]
   transactions          SalesMarketingTransaction[]
   managerSalesDeals     SalesMarketingSalesDeal[]
@@ -642,37 +1066,37 @@ model SalesMarketingProspect {
 }
 
 model SalesMarketingActivity {
-  id              String                     @id @default(cuid())
-  userId          String
-  createdByUserId String
-  prospectId      String?
-  activityDate    DateTime                   @db.Date
-  activityTime    String?                    @db.VarChar(5)
-  brand           BillingBrand
-  activityType    MarketingActivityType
-  activityCount   Int                        @default(1)
-  responseCount   Int                        @default(0)
-  prospectCount   Int                        @default(0)
-  result          MarketingActivityResult
-  description     String
-  evidenceUrl     String?
+  id                  String                     @id @default(cuid())
+  userId              String
+  createdByUserId     String
+  prospectId          String?
+  activityDate        DateTime                   @db.Date
+  activityTime        String?                    @db.VarChar(5)
+  brand               BillingBrand
+  activityType        MarketingActivityType
+  activityCount       Int                        @default(1)
+  responseCount       Int                        @default(0)
+  prospectCount       Int                        @default(0)
+  result              MarketingActivityResult
+  description         String
+  evidenceUrl         String?
   evidenceDriveFileId String?
   evidenceDriveUrl    String?
   evidenceFileName    String?
   evidenceMimeType    String?
   evidenceFileSize    Int?
   evidenceUploadedAt  DateTime?
-  reportStatus    SalesMarketingReportStatus @default(DRAFT)
-  reviewedByUserId String?
-  reviewedAt      DateTime?
-  ownerNote       String?
-  deletedAt       DateTime?
-  createdAt       DateTime                   @default(now())
-  updatedAt       DateTime                   @updatedAt
-  user            User                       @relation("SalesMarketingActivityUser", fields: [userId], references: [id], onDelete: Cascade)
-  createdBy       User                       @relation("SalesMarketingActivityCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  prospect        SalesMarketingProspect?    @relation(fields: [prospectId], references: [id], onDelete: SetNull)
-  reviewedBy      User?                      @relation("SalesMarketingActivityReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reportStatus        SalesMarketingReportStatus @default(DRAFT)
+  reviewedByUserId    String?
+  reviewedAt          DateTime?
+  ownerNote           String?
+  deletedAt           DateTime?
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  user                User                       @relation("SalesMarketingActivityUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy           User                       @relation("SalesMarketingActivityCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  prospect            SalesMarketingProspect?    @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  reviewedBy          User?                      @relation("SalesMarketingActivityReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
 
   @@index([userId, activityDate])
   @@index([brand, activityDate])
@@ -683,40 +1107,40 @@ model SalesMarketingActivity {
 }
 
 model SalesMarketingTransaction {
-  id                String                     @id @default(cuid())
-  userId            String
-  createdByUserId   String
-  prospectId        String?
-  transactionDate   DateTime                   @db.Date
-  clientName        String
-  companyName       String?
-  projectName       String
-  brand             BillingBrand
-  activityType      SalesActivityType
-  documentNumber    String?
-  totalProjectValue Int                        @default(0)
-  amount            Int                        @default(0)
-  paymentMethod     String?
-  status            SalesTransactionStatus
-  note              String?
-  evidenceUrl       String?
+  id                  String                     @id @default(cuid())
+  userId              String
+  createdByUserId     String
+  prospectId          String?
+  transactionDate     DateTime                   @db.Date
+  clientName          String
+  companyName         String?
+  projectName         String
+  brand               BillingBrand
+  activityType        SalesActivityType
+  documentNumber      String?
+  totalProjectValue   Int                        @default(0)
+  amount              Int                        @default(0)
+  paymentMethod       String?
+  status              SalesTransactionStatus
+  note                String?
+  evidenceUrl         String?
   evidenceDriveFileId String?
   evidenceDriveUrl    String?
   evidenceFileName    String?
   evidenceMimeType    String?
   evidenceFileSize    Int?
   evidenceUploadedAt  DateTime?
-  reportStatus      SalesMarketingReportStatus @default(DRAFT)
-  reviewedByUserId  String?
-  reviewedAt        DateTime?
-  ownerNote         String?
-  deletedAt         DateTime?
-  createdAt         DateTime                   @default(now())
-  updatedAt         DateTime                   @updatedAt
-  user              User                       @relation("SalesMarketingTransactionUser", fields: [userId], references: [id], onDelete: Cascade)
-  createdBy         User                       @relation("SalesMarketingTransactionCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  prospect          SalesMarketingProspect?    @relation(fields: [prospectId], references: [id], onDelete: SetNull)
-  reviewedBy        User?                      @relation("SalesMarketingTransactionReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reportStatus        SalesMarketingReportStatus @default(DRAFT)
+  reviewedByUserId    String?
+  reviewedAt          DateTime?
+  ownerNote           String?
+  deletedAt           DateTime?
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  user                User                       @relation("SalesMarketingTransactionUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy           User                       @relation("SalesMarketingTransactionCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  prospect            SalesMarketingProspect?    @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  reviewedBy          User?                      @relation("SalesMarketingTransactionReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
 
   @@index([userId, transactionDate])
   @@index([brand, transactionDate])
@@ -743,17 +1167,17 @@ model SalesMarketingAuditLog {
 }
 
 model SalesMarketingManagerAssignment {
-  id              String       @id @default(cuid())
+  id              String                             @id @default(cuid())
   userId          String
   brand           BillingBrand
   displayName     String
-  activationDate  DateTime?    @db.Date
-  isActive        Boolean      @default(true)
+  activationDate  DateTime?                          @db.Date
+  isActive        Boolean                            @default(true)
   createdByUserId String?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  user            User         @relation("SalesMarketingManagerAssignmentUser", fields: [userId], references: [id], onDelete: Cascade)
-  createdBy       User?        @relation("SalesMarketingManagerAssignmentCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime                           @default(now())
+  updatedAt       DateTime                           @updatedAt
+  user            User                               @relation("SalesMarketingManagerAssignmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy       User?                              @relation("SalesMarketingManagerAssignmentCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
   reports         SalesMarketingManagerDailyReport[]
   salesDeals      SalesMarketingSalesDeal[]
 
@@ -763,25 +1187,25 @@ model SalesMarketingManagerAssignment {
 }
 
 model SalesMarketingManagerDailyReport {
-  id           String                            @id @default(cuid())
-  assignmentId String
-  userId       String
-  brand        BillingBrand
-  reportDate   DateTime                          @db.Date
-  status       SalesMarketingManagerReportStatus @default(DRAFT)
-  note         String?
-  scorePercent Float                             @default(0)
-  achievedCount Int                              @default(0)
-  assessedCategoryCount Int                      @default(8)
-  submittedAt  DateTime?
-  createdByUserId String
-  createdAt    DateTime                          @default(now())
-  updatedAt    DateTime                          @updatedAt
-  assignment   SalesMarketingManagerAssignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  user         User                              @relation("SalesMarketingManagerReportUser", fields: [userId], references: [id], onDelete: Cascade)
-  createdBy    User                              @relation("SalesMarketingManagerReportCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  details      SalesMarketingManagerDailyDetail[]
-  attachments  SalesMarketingManagerAttachment[]
+  id                    String                             @id @default(cuid())
+  assignmentId          String
+  userId                String
+  brand                 BillingBrand
+  reportDate            DateTime                           @db.Date
+  status                SalesMarketingManagerReportStatus  @default(DRAFT)
+  note                  String?
+  scorePercent          Float                              @default(0)
+  achievedCount         Int                                @default(0)
+  assessedCategoryCount Int                                @default(8)
+  submittedAt           DateTime?
+  createdByUserId       String
+  createdAt             DateTime                           @default(now())
+  updatedAt             DateTime                           @updatedAt
+  assignment            SalesMarketingManagerAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user                  User                               @relation("SalesMarketingManagerReportUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy             User                               @relation("SalesMarketingManagerReportCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  details               SalesMarketingManagerDailyDetail[]
+  attachments           SalesMarketingManagerAttachment[]
 
   @@unique([assignmentId, reportDate])
   @@index([userId, reportDate])
@@ -790,15 +1214,15 @@ model SalesMarketingManagerDailyReport {
 }
 
 model SalesMarketingManagerDailyDetail {
-  id          String                           @id @default(cuid())
+  id          String                            @id @default(cuid())
   reportId    String
   category    SalesMarketingManagerKpiCategory
   targetCount Int
-  actualCount Int                              @default(0)
+  actualCount Int                               @default(0)
   note        String?
-  createdAt   DateTime                         @default(now())
-  updatedAt   DateTime                         @updatedAt
-  report      SalesMarketingManagerDailyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  createdAt   DateTime                          @default(now())
+  updatedAt   DateTime                          @updatedAt
+  report      SalesMarketingManagerDailyReport  @relation(fields: [reportId], references: [id], onDelete: Cascade)
   attachments SalesMarketingManagerAttachment[]
 
   @@unique([reportId, category])
@@ -806,31 +1230,31 @@ model SalesMarketingManagerDailyDetail {
 }
 
 model SalesMarketingManagerAttachment {
-  id              String                                @id @default(cuid())
-  kind            SalesMarketingManagerAttachmentKind
-  status          SalesMarketingManagerAttachmentStatus @default(PENDING)
-  reportId        String?
-  detailId        String?
-  salesDealId     String?
-  uploaderUserId  String
-  managerUserId   String
-  brand           BillingBrand
-  activityDate    DateTime                              @db.Date
-  category        SalesMarketingManagerKpiCategory?
-  driveFileId     String?
-  driveUrl        String?
-  fileName        String
+  id               String                                @id @default(cuid())
+  kind             SalesMarketingManagerAttachmentKind
+  status           SalesMarketingManagerAttachmentStatus @default(PENDING)
+  reportId         String?
+  detailId         String?
+  salesDealId      String?
+  uploaderUserId   String
+  managerUserId    String
+  brand            BillingBrand
+  activityDate     DateTime                              @db.Date
+  category         SalesMarketingManagerKpiCategory?
+  driveFileId      String?
+  driveUrl         String?
+  fileName         String
   originalFileName String
-  mimeType        String
-  fileSize        Int
-  failureReason   String?
-  deletedAt       DateTime?
-  createdAt       DateTime                              @default(now())
-  updatedAt       DateTime                              @updatedAt
-  report          SalesMarketingManagerDailyReport?     @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  detail          SalesMarketingManagerDailyDetail?     @relation(fields: [detailId], references: [id], onDelete: Cascade)
-  salesDeal       SalesMarketingSalesDeal?              @relation(fields: [salesDealId], references: [id], onDelete: Cascade)
-  uploader        User                                  @relation("SalesMarketingManagerAttachmentUploader", fields: [uploaderUserId], references: [id], onDelete: Restrict)
+  mimeType         String
+  fileSize         Int
+  failureReason    String?
+  deletedAt        DateTime?
+  createdAt        DateTime                              @default(now())
+  updatedAt        DateTime                              @updatedAt
+  report           SalesMarketingManagerDailyReport?     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  detail           SalesMarketingManagerDailyDetail?     @relation(fields: [detailId], references: [id], onDelete: Cascade)
+  salesDeal        SalesMarketingSalesDeal?              @relation(fields: [salesDealId], references: [id], onDelete: Cascade)
+  uploader         User                                  @relation("SalesMarketingManagerAttachmentUploader", fields: [uploaderUserId], references: [id], onDelete: Restrict)
 
   @@index([managerUserId, activityDate])
   @@index([brand, activityDate])
@@ -841,35 +1265,35 @@ model SalesMarketingManagerAttachment {
 }
 
 model SalesMarketingSalesDeal {
-  id                    String                              @id @default(cuid())
-  assignmentId           String
-  userId                 String
-  brand                  BillingBrand
-  dealDate               DateTime                            @db.Date
-  clientName             String
-  companyName            String?
-  jobType                String
-  contractValue          Int
-  contractNumber         String?
-  paymentStatus          SalesMarketingManagerPaymentStatus
-  amountReceived         Int                                 @default(0)
-  prospectSource         String?
-  firstApproachBy        String?
-  firstApproachDate      DateTime?                           @db.Date
-  relatedProspectId      String?
-  note                   String?
-  isComplete             Boolean                             @default(false)
-  deletedAt              DateTime?
-  createdByUserId        String
-  updatedByUserId        String?
-  createdAt              DateTime                            @default(now())
-  updatedAt              DateTime                            @updatedAt
-  assignment             SalesMarketingManagerAssignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  user                   User                                @relation("SalesMarketingSalesDealUser", fields: [userId], references: [id], onDelete: Cascade)
-  createdBy              User                                @relation("SalesMarketingSalesDealCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  updatedBy              User?                               @relation("SalesMarketingSalesDealUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
-  relatedProspect        SalesMarketingProspect?             @relation(fields: [relatedProspectId], references: [id], onDelete: SetNull)
-  attachments            SalesMarketingManagerAttachment[]
+  id                String                             @id @default(cuid())
+  assignmentId      String
+  userId            String
+  brand             BillingBrand
+  dealDate          DateTime                           @db.Date
+  clientName        String
+  companyName       String?
+  jobType           String
+  contractValue     Int
+  contractNumber    String?
+  paymentStatus     SalesMarketingManagerPaymentStatus
+  amountReceived    Int                                @default(0)
+  prospectSource    String?
+  firstApproachBy   String?
+  firstApproachDate DateTime?                          @db.Date
+  relatedProspectId String?
+  note              String?
+  isComplete        Boolean                            @default(false)
+  deletedAt         DateTime?
+  createdByUserId   String
+  updatedByUserId   String?
+  createdAt         DateTime                           @default(now())
+  updatedAt         DateTime                           @updatedAt
+  assignment        SalesMarketingManagerAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user              User                               @relation("SalesMarketingSalesDealUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy         User                               @relation("SalesMarketingSalesDealCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy         User?                              @relation("SalesMarketingSalesDealUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  relatedProspect   SalesMarketingProspect?            @relation(fields: [relatedProspectId], references: [id], onDelete: SetNull)
+  attachments       SalesMarketingManagerAttachment[]
 
   @@index([userId, dealDate])
   @@index([brand, dealDate])
@@ -879,16 +1303,16 @@ model SalesMarketingSalesDeal {
 }
 
 model KpiMonthly {
-  id             String   @id @default(cuid())
-  userId         String
-  year           Int
-  month          Int
-  scoreKinerja   Float
-  scoreDisiplin  Float
-  totalScore     Float
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String   @id @default(cuid())
+  userId        String
+  year          Int
+  month         Int
+  scoreKinerja  Float
+  scoreDisiplin Float
+  totalScore    Float
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, year, month])
   @@index([year, month])
@@ -945,44 +1369,44 @@ model EmployeeAddon {
 }
 
 model BillingSubmission {
-  id                  String                 @id @default(cuid())
-  submissionKey       String                 @unique
-  userId              String
-  billingType         BillingSubmissionType
-  transactionDate     DateTime               @db.Date
-  reimbursementAmount Int?
-  addonWorkType       AddonWorkType?
-  addonQuantity       Int?
-  addonUnitRate       Int?
-  addonTotal          Int?
-  brand               BillingBrand
-  description         String
-  telegramStatus      TelegramDeliveryStatus @default(PENDING)
-  telegramSentAt      DateTime?
-  telegramError       String?
-  status              BillingSubmissionStatus @default(ACTIVE)
-  canceledAt          DateTime?
-  canceledByUserId    String?
-  cancellationReason  CancellationReason?
-  cancellationNote    String?
-  duplicateOfSubmissionId String?
+  id                         String                      @id @default(cuid())
+  submissionKey              String                      @unique
+  userId                     String
+  billingType                BillingSubmissionType
+  transactionDate            DateTime                    @db.Date
+  reimbursementAmount        Int?
+  addonWorkType              AddonWorkType?
+  addonQuantity              Int?
+  addonUnitRate              Int?
+  addonTotal                 Int?
+  brand                      BillingBrand
+  description                String
+  telegramStatus             TelegramDeliveryStatus      @default(PENDING)
+  telegramSentAt             DateTime?
+  telegramError              String?
+  status                     BillingSubmissionStatus     @default(ACTIVE)
+  canceledAt                 DateTime?
+  canceledByUserId           String?
+  cancellationReason         CancellationReason?
+  cancellationNote           String?
+  duplicateOfSubmissionId    String?
   cancellationTelegramStatus TelegramDeliveryStatus?
   cancellationTelegramSentAt DateTime?
   cancellationTelegramError  String?
-  isPaid              Boolean                @default(false)
-  paidAt              DateTime?
-  paidByUserId        String?
-  hiddenFromOwner     Boolean                @default(false)
-  hiddenFromOwnerAt   DateTime?
-  hiddenFromEmployee  Boolean                @default(false)
-  hiddenFromEmployeeAt DateTime?
-  createdAt           DateTime               @default(now())
-  updatedAt           DateTime               @updatedAt
-  user                User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  paidByUser          User?                  @relation("BillingSubmissionPaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull)
-  canceledBy          User?                  @relation("BillingSubmissionCanceledBy", fields: [canceledByUserId], references: [id], onDelete: SetNull)
-  auditLogs           BillingSubmissionAuditLog[]
-  paymentReceiptItem  PaymentReceiptItem?
+  isPaid                     Boolean                     @default(false)
+  paidAt                     DateTime?
+  paidByUserId               String?
+  hiddenFromOwner            Boolean                     @default(false)
+  hiddenFromOwnerAt          DateTime?
+  hiddenFromEmployee         Boolean                     @default(false)
+  hiddenFromEmployeeAt       DateTime?
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  user                       User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paidByUser                 User?                       @relation("BillingSubmissionPaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull)
+  canceledBy                 User?                       @relation("BillingSubmissionCanceledBy", fields: [canceledByUserId], references: [id], onDelete: SetNull)
+  auditLogs                  BillingSubmissionAuditLog[]
+  paymentReceiptItem         PaymentReceiptItem?
 
   @@index([userId, createdAt])
   @@index([billingType, transactionDate])
@@ -996,7 +1420,7 @@ model BillingSubmission {
 }
 
 model BillingSubmissionAuditLog {
-  id                  String                @id @default(cuid())
+  id                  String            @id @default(cuid())
   billingSubmissionId String
   actorUserId         String?
   actorRole           UserRole?
@@ -1004,9 +1428,9 @@ model BillingSubmissionAuditLog {
   reason              String?
   beforePayload       Json?
   afterPayload        Json?
-  createdAt           DateTime              @default(now())
-  billingSubmission   BillingSubmission     @relation(fields: [billingSubmissionId], references: [id], onDelete: Cascade)
-  actorUser           User?                 @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  createdAt           DateTime          @default(now())
+  billingSubmission   BillingSubmission @relation(fields: [billingSubmissionId], references: [id], onDelete: Cascade)
+  actorUser           User?             @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([billingSubmissionId, createdAt])
   @@index([actorUserId, createdAt])
@@ -1014,34 +1438,34 @@ model BillingSubmissionAuditLog {
 }
 
 model PaymentReceipt {
-  id                     String               @id @default(cuid())
-  receiptNumber          String               @unique
-  employeeId             String
-  employeeSnapshot       Json
-  periodStart            DateTime             @db.Date
-  periodEnd              DateTime             @db.Date
-  transferDate           DateTime             @db.Date
-  paymentMethod          String
-  referenceNumber        String?
-  note                   String?
-  reimbursementSubtotal  Int                  @default(0)
-  addonSubtotal          Int                  @default(0)
-  overtimeApprovedMinutes Int                 @default(0)
-  overtimeHourlyRate     Int                  @default(10500)
-  overtimeSubtotal       Int                  @default(0)
-  totalTransfer          Int                  @default(0)
-  status                 PaymentReceiptStatus @default(PAID)
-  confirmedByUserId      String
-  confirmedAt            DateTime             @default(now())
-  voidedByUserId         String?
-  voidedAt               DateTime?
-  voidReason             String?
-  createdAt              DateTime             @default(now())
-  updatedAt              DateTime             @updatedAt
-  employee               User                 @relation("PaymentReceiptEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
-  confirmedBy            User                 @relation("PaymentReceiptConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
-  voidedBy               User?                @relation("PaymentReceiptVoidedBy", fields: [voidedByUserId], references: [id], onDelete: SetNull)
-  items                  PaymentReceiptItem[]
+  id                      String               @id @default(cuid())
+  receiptNumber           String               @unique
+  employeeId              String
+  employeeSnapshot        Json
+  periodStart             DateTime             @db.Date
+  periodEnd               DateTime             @db.Date
+  transferDate            DateTime             @db.Date
+  paymentMethod           String
+  referenceNumber         String?
+  note                    String?
+  reimbursementSubtotal   Int                  @default(0)
+  addonSubtotal           Int                  @default(0)
+  overtimeApprovedMinutes Int                  @default(0)
+  overtimeHourlyRate      Int                  @default(10500)
+  overtimeSubtotal        Int                  @default(0)
+  totalTransfer           Int                  @default(0)
+  status                  PaymentReceiptStatus @default(PAID)
+  confirmedByUserId       String
+  confirmedAt             DateTime             @default(now())
+  voidedByUserId          String?
+  voidedAt                DateTime?
+  voidReason              String?
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+  employee                User                 @relation("PaymentReceiptEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  confirmedBy             User                 @relation("PaymentReceiptConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  voidedBy                User?                @relation("PaymentReceiptVoidedBy", fields: [voidedByUserId], references: [id], onDelete: SetNull)
+  items                   PaymentReceiptItem[]
 
   @@index([employeeId, periodStart, periodEnd])
   @@index([status, transferDate])

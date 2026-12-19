@@ -218,7 +218,7 @@ export type PlannerCalendarDashboardItem = {
   progressCount: number;
 };
 
-export type OwnerDashboardTab = "daily" | "addon" | "kpi" | "slip" | "sales-marketing";
+export type OwnerDashboardTab = "daily" | "addon" | "kpi" | "slip";
 
 export type MonitoringPeriodPreset = "this-week" | "last-week" | "this-month" | "custom";
 
@@ -568,7 +568,6 @@ export type OwnerDashboardData = {
   overtimeShadowRows: OvertimeShadowItem[];
   addonRows: EmployeeAddonItem[];
   addonMonthlyTotalQuantity: number;
-  salesMarketing: SalesMarketingOwnerData;
   slipGaji: SlipGajiData;
   finance:
     | {
@@ -622,5 +621,4 @@ export type EmployeeDashboardData = {
   addonMonthLabel: string;
   addonMonthlyTotalQuantity: number;
   earningSummary: EarningSummaryItem | null;
-  salesMarketing: SalesMarketingEmployeeData;
 };
